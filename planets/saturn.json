@@ -1,0 +1,12 @@
+{
+  "id": "saturn", "name": "Saturn", "order": 6, "color": "#e1c281",
+  "description": "Thruster flight over golden clouds under the rings",
+  "environment": {
+	"type": "clouds", "profile": "bands", "name": "Saturn ringflight range", "seed": 58, "size": 2800,
+	"hazards": ["no_solid_surface", "cryogenic_cold", "oxygen_poor_air"],
+	"sky": "#74645b", "horizon": "#e1caa0", "ground": "#bc9c69", "accent": "#ffe0a9", "rock": "#866841", "sun": "#ffedcb", "fog": 2600,
+	"rings": true, "flight": { "startAltitude": 140, "minAltitude": 45, "maxAltitude": 275 },
+	"atmosphere": { "temperatureC": -178, "pressureKpa": 100, "radiationUsvH": 5, "turbulenceMs": 16, "scaleHeight": 59000 }
+  }
+}
+

@@ -1,0 +1,28 @@
+{
+  "id": "earth",
+  "name": "Earth",
+  "order": 3,
+  "color": "#81c4f5",
+  "description": "Temperate valley with water and forest",
+  "environment": {
+    "type": "earth-valley",
+    "name": "Cedar Lake test range",
+    "seed": 1872,
+    "size": 2880,
+    "hazards": [],
+    "waterLevel": -1.5,
+    "atmosphere": {
+      "temperatureC": 16,
+      "pressureKpa": 101.3,
+      "radiationUsvH": 0.12,
+      "turbulenceMs": 0.4
+    },
+    "sky": "#a8cfe0",
+    "water": "#377e99",
+    "grass": "#63804c",
+    "shore": "#bbab7d",
+    "rock": "#7d8170",
+    "trees": "#30543c"
+  }
+}
+

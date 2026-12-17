@@ -1,0 +1,12 @@
+{
+  "id": "uranus", "name": "Uranus", "order": 7, "color": "#94d4d7",
+  "description": "Thruster flight through pale cyan atmospheric haze",
+  "environment": {
+	"type": "clouds", "profile": "haze", "name": "Uranian methane haze", "seed": 72, "size": 2800,
+	"hazards": ["no_solid_surface", "cryogenic_cold", "oxygen_poor_air"],
+	"sky": "#2c6579", "horizon": "#9acecc", "ground": "#68abae", "accent": "#beebdf", "rock": "#427b88", "sun": "#d8fbff", "fog": 1800,
+	"flight": { "startAltitude": 130, "minAltitude": 50, "maxAltitude": 255 },
+	"atmosphere": { "temperatureC": -197, "pressureKpa": 100, "radiationUsvH": 1.5, "turbulenceMs": 12, "scaleHeight": 28000 }
+  }
+}
+

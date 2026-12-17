@@ -1,0 +1,15 @@
+{
+  "no_solid_surface": "No solid surface",
+  "extreme_heat": "Extreme heat",
+  "dense_pressure": "Dense atmospheric pressure",
+  "vacuum": "Near vacuum",
+  "thin_atmosphere": "Thin atmosphere",
+  "abrasive_dust": "Abrasive airborne dust",
+  "cryogenic_cold": "Cryogenic cold",
+  "high_radiation": "High radiation",
+  "severe_turbulence": "Severe turbulence",
+  "oxygen_poor_air": "Oxygen-poor atmosphere",
+  "solar_glare": "Low-Sun glare",
+  "low_light": "Low-light conditions"
+}
+

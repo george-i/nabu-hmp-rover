@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARES-IX Heavy Sci-Fi Rover - Native WebGPU</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #0d0a09; font-family: system-ui, -apple-system, sans-serif; color: #f2ece6;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+    #hud {
+      position: absolute; top: 16px; left: 16px;
+      background: rgba(16, 14, 15, 0.85); padding: 14px 18px; border-radius: 10px;
+      border: 1px solid rgba(110, 195, 255, 0.3); backdrop-filter: blur(8px);
+      font-size: 13px; max-width: 315px; box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    }
+    #hud h1 { margin: 0 0 8px; font-size: 15px; letter-spacing: 0.8px; color: #6ec3ff; }
+    #hud p { margin: 5px 0; line-height: 1.4; color: #d6cfc9; }
+    .controls-section { margin-top: 12px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.12); }
+    .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; color: #9c9590; margin-bottom: 6px; display: block; }
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    button {
+      background: rgba(255,255,255,0.08); color: #eee; border: 1px solid rgba(255,255,255,0.18);
+      padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500;
+      transition: all 0.15s ease;
+    }
+    button:hover { background: rgba(255,255,255,0.16); }
+    button.active { border-color: #6ec3ff; background: rgba(110, 195, 255, 0.22); color: #fff; }
+    .thruster-btn { flex: 1; text-align: center; }
+    .thruster-btn.firing { background: rgba(255, 130, 50, 0.35); border-color: #ff9d5c; color: #fff; }
+    #error {
+      display: none; position: absolute; inset: 0; background: #140c0a; color: #ff8a65;
+      align-items: center; justify-content: center; text-align: center; padding: 24px; font-size: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <h1>HEAVY EXPLORATION ROVER // WEBGPU</h1>
+    <p><strong>Drive:</strong> W / S &nbsp;|&nbsp; <strong>Steer:</strong> A / D</p>
+    <p><strong>Rear Boost:</strong> Shift &nbsp;|&nbsp; <strong>Hover Jets:</strong> Space</p>
+    <p><strong>Camera:</strong> Drag Mouse to Orbit &nbsp;|&nbsp; Scroll to Zoom</p>
+
+    <div class="controls-section">
+      <span class="label">Color Theme Preset</span>
+      <div class="btn-row" id="themeButtons">
+        <button data-theme="industrial" class="active">Industrial Blue</button>
+        <button data-theme="cyan">Cyberpunk Cyan</button>
+        <button data-theme="magenta">Plasma Magenta</button>
+        <button data-theme="gold">Stealth Gold</button>
+      </div>
+    </div>
+
+    <div class="controls-section">
+      <span class="label">Thruster Controls</span>
+      <div class="btn-row">
+        <button id="boostBtn" class="thruster-btn">Rear Boost [Shift]</button>
+        <button id="hoverBtn" class="thruster-btn">Hover Jets [Space]</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="error">WebGPU is not supported in this browser. Please use Chrome 113+, Edge 113+, or a compatible browser.</div>
+  <canvas id="gpuCanvas"></canvas>
+
+  <script type="module">
+    const Mat4 = {
+      create: () => new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]),
+      perspective(fov, aspect, near, far) {
+        const f = 1.0 / Math.tan(fov / 2), nf = 1 / (near - far);
+        return new Float32Array([
+          f / aspect, 0, 0, 0,
+          0, f, 0, 0,
+          0, 0, (far + near) * nf, -1,
+          0, 0, (2 * far * near) * nf, 0
+        ]);
+      },
+      lookAt(eye, target, up) {
+        let zx = eye[0] - target[0], zy = eye[1] - target[1], zz = eye[2] - target[2];
+        let len = 1 / Math.hypot(zx, zy, zz); zx *= len; zy *= len; zz *= len;
+        let xx = up[1]*zz - up[2]*zy, xy = up[2]*zx - up[0]*zz, xz = up[0]*zy - up[1]*zx;
+        len = 1 / Math.hypot(xx, xy, xz); xx *= len; xy *= len; xz *= len;
+        let yx = zy*xz - zz*xy, yy = zz*xx - zx*xz, yz = zx*xy - zy*xx;
+        return new Float32Array([
+          xx, yx, zx, 0,
+          xy, yy, zy, 0,
+          xz, yz, zz, 0,
+          -(xx*eye[0] + xy*eye[1] + xz*eye[2]),
+          -(yx*eye[0] + yy*eye[1] + yz*eye[2]),
+          -(zx*eye[0] + zy*eye[1] + zz*eye[2]), 1
+        ]);
+      },
+      multiply(a, b) {
+        const out = new Float32Array(16);
+        for (let i = 0; i < 4; i++) {
+          for (let j = 0; j < 4; j++) {
+            out[j*4 + i] = a[i]*b[j*4] + a[4+i]*b[j*4+1] + a[8+i]*b[j*4+2] + a[12+i]*b[j*4+3];
+          }
+        }
+        return out;
+      },
+      fromTRS(t, rEuler, s) {
+        const [cx, cy, cz] = [Math.cos(rEuler[0]), Math.cos(rEuler[1]), Math.cos(rEuler[2])];
+        const [sx, sy, sz] = [Math.sin(rEuler[0]), Math.sin(rEuler[1]), Math.sin(rEuler[2])];
+        const m = new Float32Array(16);
+        m[0] = (cy * cz) * s[0];
+        m[1] = (cy * sz) * s[0];
+        m[2] = (-sy) * s[0];
+        m[4] = (sx * sy * cz - cx * sz) * s[1];
+        m[5] = (sx * sy * sz + cx * cz) * s[1];
+        m[6] = (sx * cy) * s[1];
+        m[8] = (cx * sy * cz + sx * sz) * s[2];
+        m[9] = (cx * sy * sz - sx * cz) * s[2];
+        m[10] = (cx * cy) * s[2];
+        m[12] = t[0]; m[13] = t[1]; m[14] = t[2]; m[15] = 1;
+        return m;
+      }
+    };
+
+    function createBox(w = 1, h = 1, d = 1) {
+      const hw = w/2, hh = h/2, hd = d/2;
+      const faces = [
+        { n: [0, 0, 1],  v: [[-hw,-hh,hd],[hw,-hh,hd],[hw,hh,hd],[-hw,hh,hd]] },
+        { n: [0, 0, -1], v: [[hw,-hh,-hd],[-hw,-hh,-hd],[-hw,hh,-hd],[hw,hh,-hd]] },
+        { n: [0, 1, 0],  v: [[-hw,hh,hd],[hw,hh,hd],[hw,hh,-hd],[-hw,hh,-hd]] },
+        { n: [0, -1, 0], v: [[-hw,-hh,-hd],[hw,-hh,-hd],[hw,-hh,hd],[-hw,-hh,hd]] },
+        { n: [1, 0, 0],  v: [[hw,-hh,hd],[hw,-hh,-hd],[hw,hh,-hd],[hw,hh,hd]] },
+        { n: [-1, 0, 0], v: [[-hw,-hh,-hd],[-hw,-hh,hd],[-hw,hh,hd],[-hw,hh,-hd]] }
+      ];
+      const pos = [], norm = [], idx = [];
+      faces.forEach((f, fi) => {
+        f.v.forEach(p => { pos.push(...p); norm.push(...f.n); });
+        const o = fi * 4;
+        idx.push(o, o+1, o+2, o, o+2, o+3);
+      });
+      return { positions: new Float32Array(pos), normals: new Float32Array(norm), indices: new Uint16Array(idx) };
+    }
+
+    function createHollowWheel(outerR = 0.56, innerR = 0.35, width = 0.44, segs = 32) {
+      const pos = [], norm = [], idx = [];
+      const hw = width / 2;
+
+      function pushQuad(p0, p1, p2, p3, n) {
+        const base = pos.length / 3;
+        [p0, p1, p2, p3].forEach(p => { pos.push(...p); norm.push(...n); });
+        idx.push(base, base+1, base+2, base, base+2, base+3);
+      }
+
+      for (let i = 0; i < segs; i++) {
+        const a0 = (i / segs) * Math.PI * 2;
+        const a1 = ((i + 1) / segs) * Math.PI * 2;
+        const midA = (a0 + a1) * 0.5;
+        const cleat = (i % 2 === 0) ? 1.045 : 0.985;
+        const r0 = outerR * cleat, r1 = outerR * cleat;
+
+        const y0o = Math.sin(a0) * r0, z0o = Math.cos(a0) * r0;
+        const y1o = Math.sin(a1) * r1, z1o = Math.cos(a1) * r1;
+        const y0i = Math.sin(a0) * innerR, z0i = Math.cos(a0) * innerR;
+        const y1i = Math.sin(a1) * innerR, z1i = Math.cos(a1) * innerR;
+
+        pushQuad([-hw, y0o, z0o], [hw, y0o, z0o], [hw, y1o, z1o], [-hw, y1o, z1o], [0, Math.sin(midA), Math.cos(midA)]);
+        pushQuad([hw, y0i, z0i], [-hw, y0i, z0i], [-hw, y1i, z1i], [hw, y1i, z1i], [0, -Math.sin(midA), -Math.cos(midA)]);
+        pushQuad([hw, y0i, z0i], [hw, y1i, z1i], [hw, y1o, z1o], [hw, y0o, z0o], [1, 0, 0]);
+        pushQuad([-hw, y1i, z1i], [-hw, y0i, z0i], [-hw, y0o, z0o], [-hw, y1o, z1o], [-1, 0, 0]);
+      }
+
+      for (let s = 0; s < 4; s++) {
+        const ang = (s / 4) * Math.PI * 2 + 0.4;
+        const ny = Math.sin(ang), nz = Math.cos(ang);
+        const py = -nz * 0.045, pz = ny * 0.045;
+        const wSpoke = hw * 0.55;
+        pushQuad(
+          [-wSpoke, py, pz], [wSpoke, py, pz],
+          [wSpoke, ny * innerR + py, nz * innerR + pz], [-wSpoke, ny * innerR + py, nz * innerR + pz],
+          [0, -nz, ny]
+        );
+        pushQuad(
+          [wSpoke, -py, -pz], [-wSpoke, -py, -pz],
+          [-wSpoke, ny * innerR - py, nz * innerR - pz], [wSpoke, ny * innerR - py, nz * innerR - pz],
+          [0, nz, -ny]
+        );
+      }
+
+      return { positions: new Float32Array(pos), normals: new Float32Array(norm), indices: new Uint16Array(idx) };
+    }
+
+    function terrainHeight(x, z) {
+      return Math.sin(x * 0.11) * Math.cos(z * 0.11) * 0.75
+           + Math.sin(x * 0.32 + z * 0.27) * 0.22
+           + Math.cos(x * 0.045 - z * 0.06) * 1.35;
+    }
+
+    function createTerrain(size = 180, res = 160) {
+      const pos = [], norm = [], idx = [];
+      const half = size / 2, step = size / res;
+      for (let z = 0; z <= res; z++) {
+        for (let x = 0; x <= res; x++) {
+          const wx = -half + x * step;
+          const wz = -half + z * step;
+          const wy = terrainHeight(wx, wz);
+          pos.push(wx, wy, wz);
+          const eps = 0.12;
+          const dx = terrainHeight(wx + eps, wz) - terrainHeight(wx - eps, wz);
+          const dz = terrainHeight(wx, wz + eps) - terrainHeight(wx, wz - eps);
+          const len = Math.hypot(-dx, 2 * eps, -dz);
+          norm.push(-dx / len, (2 * eps) / len, -dz / len);
+        }
+      }
+      for (let z = 0; z < res; z++) {
+        for (let x = 0; x < res; x++) {
+          const a = z * (res + 1) + x;
+          const b = a + 1;
+          const c = a + (res + 1);
+          const d = c + 1;
+          idx.push(a, c, b, b, c, d);
+        }
+      }
+      return { positions: new Float32Array(pos), normals: new Float32Array(norm), indices: new Uint32Array(idx) };
+    }
+
+    const THEMES = {
+      industrial: {
+        hull: [0.68, 0.65, 0.60],
+        trim: [0.22, 0.20, 0.19],
+        frame: [0.36, 0.34, 0.32],
+        glow: [0.42, 0.78, 1.00],
+        thruster: [0.35, 0.75, 1.00]
+      },
+      cyan: {
+        hull: [0.24, 0.28, 0.34],
+        trim: [0.10, 0.13, 0.18],
+        frame: [0.18, 0.45, 0.56],
+        glow: [0.05, 0.95, 1.00],
+        thruster: [0.10, 0.90, 1.00]
+      },
+      magenta: {
+        hull: [0.28, 0.22, 0.30],
+        trim: [0.14, 0.10, 0.16],
+        frame: [0.48, 0.18, 0.38],
+        glow: [1.00, 0.20, 0.72],
+        thruster: [1.00, 0.25, 0.65]
+      },
+      gold: {
+        hull: [0.18, 0.18, 0.20],
+        trim: [0.10, 0.10, 0.11],
+        frame: [0.76, 0.58, 0.22],
+        glow: [1.00, 0.78, 0.25],
+        thruster: [1.00, 0.65, 0.18]
+      }
+    };
+    let currentTheme = THEMES.industrial;
+
+    async function init() {
+      if (!navigator.gpu) {
+        document.getElementById('error').style.display = 'flex';
+        return;
+      }
+      const adapter = await navigator.gpu.requestAdapter();
+      const device = await adapter.requestDevice();
+      const canvas = document.getElementById('gpuCanvas');
+      const context = canvas.getContext('webgpu');
+      const format = navigator.gpu.getPreferredCanvasFormat();
+
+      function resize() {
+        canvas.width = window.innerWidth * devicePixelRatio;
+        canvas.height = window.innerHeight * devicePixelRatio;
+        context.configure({ device, format, alphaMode: 'opaque' });
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      const shaderCode = `
+        struct FrameUniforms {
+          viewProj: mat4x4<f32>,
+          cameraPos: vec4<f32>,
+          sunDir: vec4<f32>,
+        };
+        struct ObjectUniforms {
+          model: mat4x4<f32>,
+          color: vec4<f32>,
+          material: vec4<f32>,
+        };
+
+        @group(0) @binding(0) var<uniform> frame: FrameUniforms;
+        @group(1) @binding(0) var<uniform> obj: ObjectUniforms;
+
+        struct VertexOut {
+          @builtin(position) pos: vec4<f32>,
+          @location(0) worldPos: vec3<f32>,
+          @location(1) normal: vec3<f32>,
+        };
+
+        @vertex
+        fn vs_main(@location(0) position: vec3<f32>, @location(1) normal: vec3<f32>) -> VertexOut {
+          var out: VertexOut;
+          let worldPos = obj.model * vec4<f32>(position, 1.0);
+          out.pos = frame.viewProj * worldPos;
+          out.worldPos = worldPos.xyz;
+          out.normal = normalize((obj.model * vec4<f32>(normal, 0.0)).xyz);
+          return out;
+        }
+
+        fn hash(p: vec2<f32>) -> f32 {
+          return fract(sin(dot(p, vec2<f32>(127.1, 311.7))) * 43758.5453);
+        }
+
+        @fragment
+        fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
+          if (obj.material.w > 0.5) {
+            return vec4<f32>(obj.color.rgb * obj.material.w, 1.0);
+          }
+
+          let N = normalize(in.normal);
+          let L = normalize(frame.sunDir.xyz);
+          let V = normalize(frame.cameraPos.xyz - in.worldPos);
+          let H = normalize(L + V);
+
+          var baseColor = obj.color.rgb;
+          if (obj.material.z > 0.5) {
+            let grain = hash(floor(in.worldPos.xz * 12.0)) * 0.12;
+            let strata = sin(in.worldPos.y * 4.5 + in.worldPos.x * 0.35) * 0.06;
+            baseColor = baseColor + vec3<f32>(grain + strata, grain * 0.65, grain * 0.4);
+          }
+
+          let diff = max(dot(N, L), 0.0);
+          let shininess = mix(160.0, 14.0, obj.material.y);
+          let specStrength = mix(0.2, 1.35, obj.material.x);
+          let spec = pow(max(dot(N, H), 0.0), shininess) * specStrength * diff;
+
+          let skyAmbient = mix(vec3<f32>(0.16, 0.11, 0.09), vec3<f32>(0.38, 0.26, 0.21), N.y * 0.5 + 0.5);
+          let rim = pow(1.0 - max(dot(N, V), 0.0), 3.5) * 0.25;
+
+          let sunColor = vec3<f32>(1.0, 0.93, 0.85);
+          var lit = baseColor * (skyAmbient + sunColor * diff * 1.15) + sunColor * spec + vec3<f32>(0.7, 0.45, 0.32) * rim;
+
+          let dist = length(frame.cameraPos.xyz - in.worldPos);
+          let fogFactor = clamp((dist - 22.0) / 62.0, 0.0, 1.0);
+          let fogColor = vec3<f32>(0.42, 0.24, 0.17);
+          lit = mix(lit, fogColor, fogFactor * fogFactor);
+
+          return vec4<f32>(pow(lit, vec3<f32>(1.0 / 2.2)), 1.0);
+        }
+      `;
+
+      const module = device.createShaderModule({ code: shaderCode });
+      const pipeline = device.createRenderPipeline({
+        layout: 'auto',
+        vertex: {
+          module, entryPoint: 'vs_main',
+          buffers: [
+            { arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] },
+            { arrayStride: 12, attributes: [{ shaderLocation: 1, offset: 0, format: 'float32x3' }] }
+          ]
+        },
+        fragment: { module, entryPoint: 'fs_main', targets: [{ format }] },
+        primitive: { topology: 'triangle-list', cullMode: 'back' },
+        depthStencil: { depthWriteEnabled: true, depthCompare: 'less', format: 'depth24plus' }
+      });
+
+      function uploadMesh(mesh, indexFormat = 'uint16') {
+        const vBuf = device.createBuffer({ size: mesh.positions.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(vBuf, 0, mesh.positions);
+        const nBuf = device.createBuffer({ size: mesh.normals.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(nBuf, 0, mesh.normals);
+        const iBuf = device.createBuffer({ size: mesh.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+        device.queue.writeBuffer(iBuf, 0, mesh.indices);
+        return { vBuf, nBuf, iBuf, count: mesh.indices.length, indexFormat };
+      }
+
+      const boxGPU = uploadMesh(createBox(1, 1, 1));
+      const wheelGPU = uploadMesh(createHollowWheel(0.56, 0.35, 0.44, 32));
+      const terrainGPU = uploadMesh(createTerrain(180, 160), 'uint32');
+
+      const frameUniformBuffer = device.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      const frameBindGroup = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [{ binding: 0, resource: { buffer: frameUniformBuffer } }]
+      });
+
+      const MAX_OBJECTS = 128;
+      const OBJ_STRIDE = 256;
+      const objUniformBuffer = device.createBuffer({ size: MAX_OBJECTS * OBJ_STRIDE, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+      const objBindGroups = Array.from({ length: MAX_OBJECTS }, (_, i) =>
+        device.createBindGroup({
+          layout: pipeline.getBindGroupLayout(1),
+          entries: [{ binding: 0, resource: { buffer: objUniformBuffer, offset: i * OBJ_STRIDE, size: 96 } }]
+        })
+      );
+
+      const keys = {};
+      let uiBoost = false, uiHover = false;
+
+      window.addEventListener('keydown', e => {
+        keys[e.key.toLowerCase()] = true;
+        if (e.code === 'Space') e.preventDefault();
+      });
+      window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+      document.querySelectorAll('#themeButtons button').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#themeButtons button').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          currentTheme = THEMES[btn.dataset.theme];
+        });
+      });
+
+      const boostBtn = document.getElementById('boostBtn');
+      const hoverBtn = document.getElementById('hoverBtn');
+      boostBtn.addEventListener('mousedown', () => { uiBoost = true; });
+      boostBtn.addEventListener('mouseup', () => { uiBoost = false; });
+      boostBtn.addEventListener('mouseleave', () => { uiBoost = false; });
+      hoverBtn.addEventListener('mousedown', () => { uiHover = true; });
+      hoverBtn.addEventListener('mouseup', () => { uiHover = false; });
+      hoverBtn.addEventListener('mouseleave', () => { uiHover = false; });
+
+      let camYaw = 0.72, camPitch = 0.26, camDist = 7.2, dragging = false, lastX = 0, lastY = 0;
+      canvas.addEventListener('mousedown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+      window.addEventListener('mouseup', () => { dragging = false; });
+      window.addEventListener('mousemove', e => {
+        if (!dragging) return;
+        camYaw -= (e.clientX - lastX) * 0.007;
+        camPitch = Math.max(0.05, Math.min(1.35, camPitch + (e.clientY - lastY) * 0.007));
+        lastX = e.clientX; lastY = e.clientY;
+      });
+      canvas.addEventListener('wheel', e => {
+        camDist = Math.max(3.5, Math.min(18.0, camDist + e.deltaY * 0.006));
+      });
+
+      const rover = {
+        x: 0, z: 0, heading: 0, speed: 0, steer: 0, wheelSpin: 0,
+        hoverHeight: 0, hoverVel: 0
+      };
+      let depthTexture = null;
+
+      function render(now) {
+        const dt = 0.016;
+        const isBoosting = !!(keys['shift'] || uiBoost);
+        const isHovering = !!(keys[' '] || uiHover);
+
+        boostBtn.classList.toggle('firing', isBoosting);
+        hoverBtn.classList.toggle('firing', isHovering);
+
+        const throttle = (keys['w'] || keys['arrowup'] ? 1 : 0) - (keys['s'] || keys['arrowdown'] ? 1 : 0);
+        const turn = (keys['a'] || keys['arrowleft'] ? 1 : 0) - (keys['d'] || keys['arrowright'] ? 1 : 0);
+
+        const maxSpeed = isBoosting ? 9.5 : 4.6;
+        const targetSpeed = isBoosting ? Math.max(throttle, 0.85) * maxSpeed : throttle * maxSpeed;
+
+        rover.speed += (targetSpeed - rover.speed) * (isBoosting ? 0.12 : 0.08);
+        rover.steer += (turn * 0.44 - rover.steer) * 0.14;
+        rover.heading += rover.steer * rover.speed * dt;
+        rover.x += Math.sin(rover.heading) * rover.speed * dt;
+        rover.z += Math.cos(rover.heading) * rover.speed * dt;
+        rover.wheelSpin += (rover.speed * dt) / 0.56;
+
+        const targetHover = isHovering ? 1.45 : 0.0;
+        rover.hoverVel += (targetHover - rover.hoverHeight) * 0.12;
+        rover.hoverVel *= 0.82;
+        rover.hoverHeight = Math.max(0, rover.hoverHeight + rover.hoverVel);
+
+        const yGround = terrainHeight(rover.x, rover.z);
+        const yTotal = yGround + rover.hoverHeight;
+        const sinH = Math.sin(rover.heading), cosH = Math.cos(rover.heading);
+        const yFront = terrainHeight(rover.x + sinH * 1.5, rover.z + cosH * 1.5);
+        const yBack  = terrainHeight(rover.x - sinH * 1.5, rover.z - cosH * 1.5);
+        const yRight = terrainHeight(rover.x + cosH * 1.1, rover.z - sinH * 1.1);
+        const yLeft  = terrainHeight(rover.x - cosH * 1.1, rover.z + sinH * 1.1);
+
+        const terrainPitch = -Math.atan2(yFront - yBack, 3.0);
+        const terrainRoll  = Math.atan2(yRight - yLeft, 2.2);
+        const blend = Math.max(0, 1 - rover.hoverHeight * 0.55);
+        const pitch = terrainPitch * blend - (isBoosting ? 0.04 : 0);
+        const roll  = terrainRoll * blend;
+
+        const eye = [
+          rover.x + Math.sin(camYaw) * Math.cos(camPitch) * camDist,
+          yTotal + 1.2 + Math.sin(camPitch) * camDist,
+          rover.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist
+        ];
+        const proj = Mat4.perspective(Math.PI / 3.5, canvas.width / canvas.height, 0.1, 180.0);
+        const view = Mat4.lookAt(eye, [rover.x, yTotal + 1.15, rover.z], [0, 1, 0]);
+        const viewProj = Mat4.multiply(proj, view);
+
+        const frameData = new Float32Array(24);
+        frameData.set(viewProj, 0);
+        frameData.set([...eye, 1], 16);
+        frameData.set([0.65, 0.78, 0.42, 0], 20);
+        device.queue.writeBuffer(frameUniformBuffer, 0, frameData);
+
+        if (!depthTexture || depthTexture.width !== canvas.width || depthTexture.height !== canvas.height) {
+          if (depthTexture) depthTexture.destroy();
+          depthTexture = device.createTexture({
+            size: [canvas.width, canvas.height],
+            format: 'depth24plus',
+            usage: GPUTextureUsage.RENDER_ATTACHMENT
+          });
+        }
+
+        const encoder = device.createCommandEncoder();
+        const pass = encoder.beginRenderPass({
+          colorAttachments: [{
+            view: context.getCurrentTexture().createView(),
+            clearValue: { r: 0.42, g: 0.24, b: 0.17, a: 1.0 },
+            loadOp: 'clear', storeOp: 'store'
+          }],
+          depthStencilAttachment: {
+            view: depthTexture.createView(),
+            depthClearValue: 1.0, depthLoadOp: 'clear', depthStoreOp: 'store'
+          }
+        });
+        pass.setPipeline(pipeline);
+        pass.setBindGroup(0, frameBindGroup);
+
+        let objIdx = 0;
+        const chassisRoot = Mat4.fromTRS([rover.x, yTotal + 1.05, rover.z], [pitch, rover.heading, roll], [1, 1, 1]);
+
+        function drawPart(mesh, localMat, color, metallic, roughness, isTerrain = 0, emissive = 0, parentMat = chassisRoot) {
+          if (objIdx >= MAX_OBJECTS) return;
+          const model = parentMat ? Mat4.multiply(parentMat, localMat) : localMat;
+          const data = new Float32Array(24);
+          data.set(model, 0);
+          data.set([...color, 1], 16);
+          data.set([metallic, roughness, isTerrain, emissive], 20);
+          device.queue.writeBuffer(objUniformBuffer, objIdx * OBJ_STRIDE, data);
+
+          pass.setBindGroup(1, objBindGroups[objIdx]);
+          pass.setVertexBuffer(0, mesh.vBuf);
+          pass.setVertexBuffer(1, mesh.nBuf);
+          pass.setIndexBuffer(mesh.iBuf, mesh.indexFormat);
+          pass.drawIndexed(mesh.count);
+          objIdx++;
+        }
+
+        const T = currentTheme;
+
+        // 1. Planetary Terrain
+        drawPart(terrainGPU, Mat4.create(), [0.46, 0.26, 0.18], 0.0, 0.95, 1, 0, null);
+
+        // 2. Heavy Undercarriage & Lower Suspension Frame
+        drawPart(boxGPU, Mat4.fromTRS([0, -0.15, -0.05], [0, 0, 0], [1.45, 0.34, 3.25]), T.trim, 0.85, 0.35);
+        drawPart(boxGPU, Mat4.fromTRS([0, -0.45, 1.38], [0, 0, 0], [1.85, 0.22, 0.26]), T.frame, 0.85, 0.3);
+        drawPart(boxGPU, Mat4.fromTRS([0, -0.45, 1.38], [0, 0, 0], [0.46, 0.36, 0.42]), T.trim, 0.85, 0.35);
+
+        // 3. Rear Crewed Habitat Module
+        drawPart(boxGPU, Mat4.fromTRS([0, 0.56, -0.58], [0, 0, 0], [1.82, 0.98, 2.15]), T.hull, 0.55, 0.42);
+        drawPart(boxGPU, Mat4.fromTRS([0, 1.20, -0.58], [0, 0, 0], [1.48, 0.30, 2.05]), T.hull, 0.55, 0.42);
+
+        [-1, 1].forEach(side => {
+          drawPart(boxGPU, Mat4.fromTRS([side * 0.94, 0.48, -0.58], [0, 0, 0], [0.10, 0.54, 2.08]), T.frame, 0.65, 0.38);
+          drawPart(boxGPU, Mat4.fromTRS([side * 0.98, 0.64, -0.18], [0, 0, 0], [0.04, 0.14, 0.66]), [0.05, 0.08, 0.11], 0.95, 0.12);
+          drawPart(boxGPU, Mat4.fromTRS([side * 0.98, 0.64, -1.02], [0, 0, 0], [0.04, 0.14, 0.66]), [0.05, 0.08, 0.11], 0.95, 0.12);
+          drawPart(boxGPU, Mat4.fromTRS([side * 0.93, 0.52, 0.58], [0, 0, 0], [0.08, 0.88, 0.50]), T.frame, 0.7, 0.35);
+          drawPart(boxGPU, Mat4.fromTRS([side * 0.96, 0.72, 0.58], [0, 0, 0], [0.04, 0.34, 0.32]), [0.05, 0.08, 0.11], 0.95, 0.12);
+        });
+
+        // 4. Faceted Multi-Window Armored Cockpit
+        drawPart(boxGPU, Mat4.fromTRS([0, 0.14, 1.48], [0.18, 0, 0], [1.56, 0.34, 0.72]), T.frame, 0.7, 0.38);
+        drawPart(boxGPU, Mat4.fromTRS([0, 0.58, 1.24], [0, 0, 0], [1.62, 0.82, 0.92]), T.frame, 0.65, 0.38);
+        drawPart(boxGPU, Mat4.fromTRS([0, 0.58, 1.66], [-0.18, 0, 0], [1.46, 0.66, 0.14]), [0.05, 0.08, 0.11], 0.96, 0.08);
+        drawPart(boxGPU, Mat4.fromTRS([0, 0.58, 1.71], [-0.18, 0, 0], [0.10, 0.72, 0.10]), T.frame, 0.75, 0.35);
+
+        [-0.74, 0.74].forEach(px => {
+          drawPart(boxGPU, Mat4.fromTRS([px, 0.58, 1.71], [-0.18, 0, 0], [0.09, 0.72, 0.10]), T.frame, 0.75, 0.35);
+        });
+
+        drawPart(boxGPU, Mat4.fromTRS([0, 1.04, 1.46], [-0.68, 0, 0], [1.34, 0.24, 0.12]), [0.05, 0.08, 0.11], 0.96, 0.08);
+        drawPart(boxGPU, Mat4.fromTRS([0, 1.18, 1.18], [0, 0, 0], [1.42, 0.18, 0.62]), T.hull, 0.6, 0.4);
+
+        [-1, 1].forEach(side => {
+          drawPart(boxGPU, Mat4.fromTRS([side * 0.82, 0.58, 1.24], [0, 0, 0], [0.06, 0.62, 0.64]), [0.05, 0.08, 0.11], 0.96, 0.08);
+        });
+
+        // 5. Roof Cargo Rails & Angled Solar Panels
+        [-0.58, 0.58].forEach(rx => {
+          drawPart(boxGPU, Mat4.fromTRS([rx, 1.38, -0.45], [0, 0, 0], [0.06, 0.06, 2.15]), T.frame, 0.8, 0.3);
+          [-1.35, -0.45, 0.45].forEach(rz => {
+            drawPart(boxGPU, Mat4.fromTRS([rx, 1.31, rz], [0, 0, 0], [0.05, 0.14, 0.05]), T.frame, 0.8, 0.3);
+          });
+          drawPart(boxGPU, Mat4.fromTRS([rx * 1.15, 1.24, -0.82], [0, 0, -rx * 0.42], [0.46, 0.05, 0.92]), [0.08, 0.14, 0.24], 0.92, 0.15);
+        });
+
+        // 6. Glowing LED Light Bars & Corner Spotlights
+        drawPart(boxGPU, Mat4.fromTRS([0, 1.24, 1.48], [-0.25, 0, 0], [0.92, 0.07, 0.09]), T.glow, 0, 0, 0, 1.45);
+        [-0.64, -0.50, 0.50, 0.64].forEach(lx => {
+          drawPart(boxGPU, Mat4.fromTRS([lx, 1.16, 1.58], [0, 0, 0], [0.11, 0.11, 0.10]), T.glow, 0, 0, 0, 1.4);
+        });
+        [-0.45, 0.45].forEach(lx => {
+          drawPart(boxGPU, Mat4.fromTRS([lx, 0.14, 1.85], [0, 0, 0], [0.24, 0.07, 0.07]), T.glow, 0, 0, 0, 1.35);
+        });
+
+        // 7. Rear Thruster Nozzles & Hover Jet Pods
+        const pulse = 1.0 + Math.sin(now * 0.025) * 0.14;
+        [-0.52, 0.52].forEach(tx => {
+          drawPart(boxGPU, Mat4.fromTRS([tx, 0.35, -1.75], [0, 0, 0], [0.34, 0.32, 0.28]), T.trim, 0.85, 0.3);
+          if (isBoosting) {
+            drawPart(boxGPU, Mat4.fromTRS([tx, 0.35, -2.25 * pulse], [0, 0, 0], [0.24, 0.22, 0.85 * pulse]), T.thruster, 0, 0, 0, 1.6);
+          }
+        });
+
+        if (isHovering || rover.hoverHeight > 0.05) {
+          const hScale = Math.max(0.2, rover.hoverHeight * 0.65) * pulse;
+          [[-0.72, 1.0], [0.72, 1.0], [-0.72, -1.0], [0.72, -1.0]].forEach(([hx, hz]) => {
+            drawPart(boxGPU, Mat4.fromTRS([hx, -0.35 - hScale * 0.4, hz], [0, 0, 0], [0.26, hScale, 0.26]), T.glow, 0, 0, 0, 1.5);
+          });
+        }
+
+        // 8. Six Large Hollow-Hub Treaded Wheels & Articulated Struts
+        const wheelConfigs = [
+          { x: -1.16, z:  1.38, steerFactor:  1.0 },
+          { x:  1.16, z:  1.38, steerFactor:  1.0 },
+          { x: -1.18, z:  0.00, steerFactor:  0.0 },
+          { x:  1.18, z:  0.00, steerFactor:  0.0 },
+          { x: -1.16, z: -1.32, steerFactor: -0.75 },
+          { x:  1.16, z: -1.32, steerFactor: -0.75 }
+        ];
+
+        wheelConfigs.forEach(w => {
+          drawPart(boxGPU, Mat4.fromTRS([w.x * 0.72, -0.32, w.z], [0, 0, 0], [0.42, 0.14, 0.16]), T.frame, 0.85, 0.35);
+          const wheelMat = Mat4.fromTRS([w.x, -0.48, w.z], [rover.wheelSpin, w.steerFactor * rover.steer, 0], [1, 1, 1]);
+          drawPart(wheelGPU, wheelMat, [0.24, 0.21, 0.19], 0.65, 0.55);
+        });
+
+        pass.end();
+        device.queue.submit([encoder.finish()]);
+        requestAnimationFrame(render);
+      }
+
+      requestAnimationFrame(render);
+    }
+
+    init();
+  </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "id": "neptune", "name": "Neptune", "order": 8, "color": "#759ae9",
+  "description": "Thruster flight over a blue storm deck and bright clouds",
+  "environment": {
+	"type": "clouds", "profile": "storm", "name": "Neptunian storm deck", "seed": 86, "size": 2800,
+	"hazards": ["no_solid_surface", "cryogenic_cold", "severe_turbulence", "oxygen_poor_air"],
+	"sky": "#203159", "horizon": "#88a8d7", "ground": "#3e5e9f", "accent": "#adc9ef", "rock": "#243777", "sun": "#d2dfff", "fog": 2300,
+	"flight": { "startAltitude": 175, "minAltitude": 95, "maxAltitude": 330 },
+	"atmosphere": { "temperatureC": -200, "pressureKpa": 100, "radiationUsvH": 2.2, "turbulenceMs": 44, "scaleHeight": 20000 }
+  }
+}
+

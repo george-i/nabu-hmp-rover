@@ -1,0 +1,12 @@
+{
+  "id": "jupiter", "name": "Jupiter", "order": 5, "color": "#ce9979",
+  "description": "Thruster flight over rust-colored storm bands",
+  "environment": {
+	"type": "clouds", "profile": "storm", "name": "Jovian storm belt", "seed": 49, "size": 2800,
+	"hazards": ["no_solid_surface", "cryogenic_cold", "high_radiation", "severe_turbulence", "oxygen_poor_air"],
+	"sky": "#554858", "horizon": "#dcb192", "ground": "#b36e54", "accent": "#efd0a0", "rock": "#884539", "sun": "#ffd5ac", "fog": 2500,
+	"flight": { "startAltitude": 155, "minAltitude": 65, "maxAltitude": 300 },
+	"atmosphere": { "temperatureC": -145, "pressureKpa": 100, "radiationUsvH": 180, "turbulenceMs": 25, "scaleHeight": 27000 }
+  }
+}
+

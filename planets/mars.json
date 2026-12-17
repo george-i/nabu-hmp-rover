@@ -1,0 +1,11 @@
+{
+  "id": "mars", "name": "Mars", "order": 4, "color": "#d27a55",
+  "description": "Red dunes, layered ridges, and scattered rocks",
+  "environment": {
+	"type": "rocky", "profile": "dunes", "name": "Arabia Terra dunes", "seed": 37, "size": 2800,
+    "hazards": ["abrasive_dust", "thin_atmosphere", "oxygen_poor_air"],
+	"sky": "#ac6853", "horizon": "#dfad83", "ground": "#ac583b", "accent": "#db935f", "rock": "#76382b", "sun": "#ffdec0", "fog": 1250,
+	"atmosphere": { "temperatureC": -52, "pressureKpa": 0.61, "radiationUsvH": 0.8, "turbulenceMs": 5.2, "scaleHeight": 11100 }
+  }
+}
+

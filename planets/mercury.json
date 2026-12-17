@@ -1,0 +1,11 @@
+{
+  "id": "mercury", "name": "Mercury", "order": 1, "color": "#a59b90",
+  "description": "Airless crater field with exposed boulders",
+  "environment": {
+	"type": "rocky", "profile": "craters", "name": "Caloris rim", "seed": 11, "size": 2800,
+    "hazards": ["vacuum", "oxygen_poor_air"],
+	"sky": "#070910", "horizon": "#111018", "ground": "#817b74", "accent": "#afa299", "rock": "#554e48", "sun": "#fff1d2",
+	"atmosphere": { "temperatureC": 105, "pressureKpa": 0, "radiationUsvH": 2.8, "turbulenceMs": 0, "lapseRate": 0 }
+  }
+}
+
