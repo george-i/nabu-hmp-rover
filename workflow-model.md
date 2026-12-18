@@ -46,8 +46,8 @@ Use the existing Earth test below the horizon. Keep the location, Sun position, 
 2. In a fresh chat, ask about another attempt on the same planet. The trace should show the same procedure and the linked investigation. The agent should surface the earlier failure before a retry, not silently change the sensor or start the simulator.
 3. Explicitly authorize a trial with terrain radar. Compare the results using the same qualification check. A successful alternative is evidence for that configuration; it does not prove that the optical camera works in darkness. Updating the reusable configuration is a separate decision.
 
-The existing [run tests](./test/rover-run.test.js) cover the low-light failure and an Earth pass with an unaffected sensor. They do **not** verify the proposed cross-session retrieval and authorization loop. That loop succeeds when a user can explain what the second request retrieved, what decision it informed, and what remained under human control without reading the first chat.
+The existing [run tests](test/rover-run.test.js) cover the low-light failure and an Earth pass with an unaffected sensor. They do **not** verify the proposed cross-session retrieval and authorization loop. That loop succeeds when a user can explain what the second request retrieved, what decision it informed, and what remained under human control without reading the first chat.
 
-**Implemented today:** Manual setup and runs, browser-local simulation traces and planet records, intent routing, confirmation for configuration edits, and reuse of saved investigations and research. **Proposed:** The shared reviewed workflow, durable linked evidence, and a trace of task routing, retrieval, and authorizations. Rover does not register or approve workflows in Nabu Agent HMP.
+**Implemented today:** Manual setup and runs, browser-local simulation traces and planet records, intent routing, confirmation for configuration edits, and reuse of saved investigations and research.
 
-References: [HMP protocol](../hmp-revision.md), [Nabu Agent HMP runtime](../nabu-agent-hmp/README.md), [current application](./README.md).
+References: [HMP protocol](../../hmp-revision.md), [Nabu Agent HMP runtime](../../nabu-agent-hmp/README.md), [current application](README.md).

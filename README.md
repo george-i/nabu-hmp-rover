@@ -4,7 +4,7 @@ You play an **engineer** working with **Agent Nabu** to build a rover compatible
 
 **Available now:** the React workshop, manual WebGPU test ranges for all eight planets, and personalized Microsoft Copilot SDK chat with HMP-style tasks on saved browser records. Nabu does not drive the rover or operate the simulator.
 
-The rover is a hands-on way to learn the **Human-Machine Protocol (HMP)**. See the [workflow model](./workflow-model.md) for what counts as a workflow, how process-aware retrieval would use run evidence, and what the engineer still controls.
+The rover is a hands-on way to learn the **Human-Machine Protocol (HMP)**. See the [workflow model](workflow-model.md) for what counts as a workflow, how process-aware retrieval would use run evidence, and what the engineer still controls.
 
 ## Run locally
 
@@ -17,7 +17,7 @@ Install [Node.js](https://nodejs.org/) 20.19+ (Node 20) or 22.12+. To run simula
    cd nabu-hmp-rover
    ```
 
-2. Copy [`.env.example`](./.env.example) to `.env` in the same folder. In **Windows Command Prompt**, run `copy .env.example .env`. In **PowerShell**, run `Copy-Item .env.example .env`. On **macOS or Linux**, run `cp .env.example .env`. If you already have a `.env`, edit it instead of overwriting it.
+2. Copy [`.env.example`](.env.example) to `.env` in the same folder. In **Windows Command Prompt**, run `copy .env.example .env`. In **PowerShell**, run `Copy-Item .env.example .env`. On **macOS or Linux**, run `cp .env.example .env`. If you already have a `.env`, edit it instead of overwriting it.
 3. Open `.env` and set `USER_PASSWORD` to a password you choose for this app. This is required to sign in and is separate from your GitHub password. Leave `COPILOT_TOKEN` blank unless you want to [enable Agent Nabu chat](#chat-with-agent-nabu); the workshop and simulator don't need a Copilot token. Keep `.env` private and don't commit it.
 4. Install dependencies, build the frontend, and start the Express server:
 
@@ -37,7 +37,7 @@ A server session keeps you signed in across page reloads, until you log out, res
 
 Choose **English** (the default) or **Romanian** in the toolbar. This changes the interface immediately and saves your choice in this browser, even when signed out. Chat messages and recorded simulation log entries stay in their original language.
 
-To add another language, create a catalog in [`src/locales/`](./src/locales/) following [`ro.js`](./src/locales/ro.js) and register it in [`src/i18n.js`](./src/i18n.js) with its label and formatting locale. Keep named placeholders such as `{planet}` intact. Missing translations fall back to the English source message.
+To add another language, create a catalog in [`src/locales`](src/locales) following [`ro.js`](src/locales/ro.js) and register it in [`src/i18n.js`](src/i18n.js) with its label and formatting locale. Keep named placeholders such as `{planet}` intact. Missing translations fall back to the English source message.
 
 ## Chat with Agent Nabu
 
@@ -115,10 +115,10 @@ Use the expand icon beside **Simulation log** to fill the simulator view with th
 
 ## Compatibility data
 
-- [`data/rover-components.json`](./data/rover-components.json): workshop component IDs, names, categories, and defaults.
-- [`data/hazards.json`](./data/hazards.json) and [`planets/`](./planets/): hazard names and each test range’s baseline hazards. The Sun selection can add **Low-Sun glare** (optical camera fails after 12 simulated seconds of exposure) or **Low-light conditions** (7 seconds). High Sun adds neither hazard. These presets model local lighting, not real planetary ephemerides or terrain shadowing.
-- [`data/compatibility.json`](./data/compatibility.json): incompatible component–hazard pairs, exposure time in simulation seconds, and the observed failure. The first matching exposure to reach its limit ends the run. Physical collisions and other positional hazards are checked separately.
-- [`src/planet-locations.js`](./src/planet-locations.js): illustrative temperature profiles for each location and Sun position, not live weather. Existing compatibility hazards remain separate from these temperature readings.
+- [`data/rover-components.json`](data/rover-components.json): workshop component IDs, names, categories, and defaults.
+- [`data/hazards.json`](data/hazards.json) and [`planets`](planets): hazard names and each test range’s baseline hazards. The Sun selection can add **Low-Sun glare** (optical camera fails after 12 simulated seconds of exposure) or **Low-light conditions** (7 seconds). High Sun adds neither hazard. These presets model local lighting, not real planetary ephemerides or terrain shadowing.
+- [`data/compatibility.json`](data/compatibility.json): incompatible component–hazard pairs, exposure time in simulation seconds, and the observed failure. The first matching exposure to reach its limit ends the run. Physical collisions and other positional hazards are checked separately.
+- [`src/planet-locations.js`](src/planet-locations.js): illustrative temperature profiles for each location and Sun position, not live weather. Existing compatibility hazards remain separate from these temperature readings.
 
 After **Start**, ambient wind changes with speed and turbulence, and the engine pitch rises with rover speed. Use the cockpit’s **Sound on/off** button to mute both. Audio pauses when the drawer or browser tab is hidden and stops when the run ends.
 
