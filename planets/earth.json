@@ -22,7 +22,18 @@
     "grass": "#63804c",
     "shore": "#bbab7d",
     "rock": "#7d8170",
-    "trees": "#30543c"
+    "trees": "#30543c",
+    "weather": [
+    { "type": "precipitation", "count": 450, "color": "#b9d0e8", "length": 1.6, "width": 0.015, "velocity": [1.5, -14, 0.8], "opacity": 0.35 },
+    { "type": "meteors", "count": 2, "color": "#fff1d6", "interval": [10, 25] }
+    ],
+    "particles": { "count": 140, "color": "#fff3c4", "size": 0.06, "opacity": 0.6, "drift": [0.6, 0.5, 0.3], "sway": 1.2, "twinkle": 0.5 },
+    "nightSky": {
+      "stars": { "count": 600, "visibility": 0.95, "milkyWay": true },
+      "bodies": [
+        { "name": "Moon", "diameterDeg": 2.2, "color": "#e4e1d6", "azimuth": 55, "elevation": 42 }
+      ]
+    }
   }
 }
 

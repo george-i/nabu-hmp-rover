@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import Simulator from './Simulator.jsx';
 import { componentGroups, defaultBuild } from './build-compatibility.js';
 import WorkshopRover from './WorkshopRover.jsx';
+import { roverThemes } from './heavy-rover.js';
 import ChatMarkdown, { MarkdownPreview } from './ChatMarkdown.js';
 import { buildParts, describePlanetWorkflow, WORKFLOW_STORAGE_KEY } from './simulation-workflows.js';
 import { fuelPricesUsd, getWorkshopBudget, loadWorkshop, prepareWorkshopRun, saveWorkshop, WORKSHOP_STORAGE_KEY } from './workshop-budget.js';
@@ -43,7 +44,7 @@ function WorkshopFuelPrices() {
   );
 }
 
-function Workshop({ build, setBuild, theme, setTheme, budgetUsd, storageError }) {
+function Workshop({ build, setBuild, theme, setTheme, budgetUsd, storageError, plate }) {
   const { t, money } = useLocale();
   return (
     <section className="workshop" aria-labelledby="workshop-title">
@@ -58,7 +59,7 @@ function Workshop({ build, setBuild, theme, setTheme, budgetUsd, storageError })
         </dl>
       </header>
       {storageError && <p className="workshop-storage-warning" role="status">{t(workshopStorageWarning)}</p>}
-      <WorkshopRover theme={theme} setTheme={setTheme} overlay={<WorkshopFuelPrices />} />
+      <WorkshopRover theme={theme} setTheme={setTheme} plate={plate} build={build} overlay={<WorkshopFuelPrices />} />
       <div className="catalog">
         <h2>{t('Configure rover parts')}</h2>
         <div className="part-grid">
@@ -418,7 +419,16 @@ function RoverWorkspace({ profile }) {
   const [simulatorOpen, setSimulatorOpen] = useState(false);
   const [simulatorVisited, setSimulatorVisited] = useState(false);
   const [build, setBuild] = useState(defaultBuild);
-  const [theme, setTheme] = useState('industrial');
+  const [theme, setThemeState] = useState(() => {
+    try {
+      const saved = localStorage.getItem('nabu-rover.theme.v1');
+      return saved && roverThemes[saved] ? saved : 'industrial';
+    } catch { return 'industrial'; }
+  });
+  const setTheme = (id) => {
+    setThemeState(id);
+    try { localStorage.setItem('nabu-rover.theme.v1', id); } catch { /* storage unavailable */ }
+  };
   const [workshop, setWorkshop] = useState(() => loadWorkshop());
   const { workflows } = workshop;
   const budgetUsd = getWorkshopBudget(workflows);
@@ -577,7 +587,7 @@ function RoverWorkspace({ profile }) {
             }}>{t('Simulator')}</button>
         </aside>
         <main className="workspace">
-          <Workshop build={build} setBuild={setBuild} theme={theme} setTheme={setTheme} budgetUsd={budgetUsd} storageError={storageError} />
+          <Workshop build={build} setBuild={setBuild} theme={theme} setTheme={setTheme} budgetUsd={budgetUsd} storageError={storageError} plate={profile.name} />
           <Chat profile={profile} workflows={workflows} storageError={storageError} onDeleteWorkflow={deleteWorkflow}
             traceRecords={traceHistory.records} onDeleteTrace={deleteTrace} traceStorageError={traceStorageError} taskRecords={taskRecords}
             getTaskSnapshot={getTaskSnapshot} onTaskRecord={saveTaskResult} onApplyWorkflow={applyWorkflow} onDeleteTaskRecord={deleteTaskRecord} />
@@ -590,7 +600,7 @@ function RoverWorkspace({ profile }) {
             <div><p className="eyebrow">{t('03 / Test range')}</p><h2 id="simulator-title">{t('Simulator')}</h2></div>
             <form method="dialog"><button type="submit" autoFocus>{t('Close')}</button></form>
           </header>
-          {simulatorVisited && <Simulator build={build} visible={simulatorOpen} theme={theme} setTheme={setTheme}
+          {simulatorVisited && <Simulator build={build} visible={simulatorOpen} theme={theme} setTheme={setTheme} plate={profile.name}
             workflows={workflows} budgetUsd={budgetUsd} onStartRun={startWorkshopRun} onRunEnded={recordRunEnd} />}
         </div>
       </dialog>

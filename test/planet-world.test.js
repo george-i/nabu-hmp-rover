@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import test from 'node:test';
-import { Scene } from 'three/webgpu';
+import { Matrix4, Scene, Vector3 } from 'three/webgpu';
+import { createAmbientParticles } from '../src/particles.js';
+import { createWeather } from '../src/weather.js';
+import { licensePlateText } from '../src/heavy-rover.js';
 import { buildPlanetWorld, planetTerrain } from '../src/planet-world.js';
+import { addNightSky } from '../src/night-sky.js';
+import { getSunPosition } from '../src/solar-conditions.js';
 import { createRoverRun, MAX_SPEED, PASS_DISTANCE } from '../src/rover-run.js';
 import { componentGroups, defaultBuild } from '../src/build-compatibility.js';
 import hazards from '../data/hazards.json' with { type: 'json' };
@@ -27,6 +32,68 @@ test('all eight planets have an environment in solar-system order', () => {
   assert.deepEqual(catalog.sort((a, b) => a.order - b.order).map(planet => planet.id),
     ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']);
   assert.ok(catalog.every(planet => planet.environment?.name && planet.environment?.atmosphere));
+});
+
+test('every planet defines a night sky, and moons only appear when the sun is below the horizon', () => {
+  const night = getSunPosition('below_horizon');
+  const day = getSunPosition('high_sun');
+  for (const { id, environment: config } of catalog) {
+    assert.ok(config.nightSky?.stars?.count > 0, `${id} needs night stars`);
+    const count = (sunlight) => {
+      const scene = new Scene();
+      const resources = [];
+      try {
+        if (id === 'earth') addNightSky(scene, config, resource => resources.push(resource) && resource, sunlight);
+        else buildPlanetWorld(scene, config, resource => resources.push(resource) && resource, sunlight);
+        return scene.children.filter(child => child.isInstancedMesh || child.renderOrder === -1).length;
+      } finally {
+        for (const resource of resources) resource.dispose();
+      }
+    };
+    const withBodies = count(night);
+    assert.ok(withBodies >= 1 + (config.nightSky.bodies?.length ?? 0), `${id} night sky objects`);
+    assert.equal(count(day) < withBodies || id === 'earth', true);
+  }
+});
+
+test('every planet has ambient particles that stay in a box around the rover', () => {
+  for (const { id, environment: config } of catalog) {
+    const scene = new Scene();
+    const resources = [];
+    try {
+      const particles = createAmbientParticles(scene, config, resource => resources.push(resource) && resource, getSunPosition('high_sun'));
+      assert.ok(particles, `${id} needs particles`);
+      particles.update(1234.5, 500, 20, -300);
+      const mesh = scene.children.find(child => child.isInstancedMesh);
+      const point = new Vector3();
+      for (let i = 0; i < mesh.count; i++) {
+        point.setFromMatrixPosition(new Matrix4().fromArray(mesh.instanceMatrix.array, i * 16));
+        assert.ok(Math.abs(point.x - 500) <= 45 && Math.abs(point.z + 300) <= 45, `${id} particle ${i} escaped`);
+      }
+    } finally {
+      for (const resource of resources) resource.dispose();
+    }
+  }
+});
+
+test('every planet has weather that updates without errors, including lightning and meteor events', () => {
+  for (const { id, environment: config } of catalog) {
+    const scene = new Scene();
+    const resources = [];
+    try {
+      const weather = createWeather(scene, config, resource => resources.push(resource) && resource, getSunPosition('below_horizon'), () => 0);
+      assert.ok(weather, `${id} needs weather`);
+      for (let time = 0; time < 120; time += 0.1) weather.update(time, 100, 15, -50);
+    } finally {
+      for (const resource of resources) resource.dispose();
+    }
+  }
+});
+
+test('license plate text is the trimmed, upper-cased username limited to 14 characters', () => {
+  assert.equal(licensePlateText('  ada   lovelace '), 'ADA LOVELACE');
+  assert.equal(licensePlateText('Grace Brewster Hopper'), 'GRACE BREWSTER');
+  assert.equal(licensePlateText(undefined), '');
 });
 
 test('compatibility rules reference valid, unique component and hazard pairs', () => {

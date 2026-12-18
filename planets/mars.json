@@ -5,7 +5,20 @@
 	"type": "rocky", "profile": "dunes", "name": "Arabia Terra dunes", "seed": 37, "size": 2800,
     "hazards": ["abrasive_dust", "thin_atmosphere", "oxygen_poor_air"],
 	"sky": "#ac6853", "horizon": "#dfad83", "ground": "#ac583b", "accent": "#db935f", "rock": "#76382b", "sun": "#ffdec0", "fog": 1250,
-	"atmosphere": { "temperatureC": -52, "pressureKpa": 0.61, "radiationUsvH": 0.8, "turbulenceMs": 5.2, "scaleHeight": 11100 }
+	"atmosphere": { "temperatureC": -52, "pressureKpa": 0.61, "radiationUsvH": 0.8, "turbulenceMs": 5.2, "scaleHeight": 11100 },
+	"weather": [
+		{ "type": "dustDevils", "count": 2, "color": "#c98f66", "radius": 5, "height": 55, "drift": [6, 0, 2], "spin": 3 },
+		{ "type": "precipitation", "count": 300, "color": "#d9a37a", "length": 2.2, "width": 0.06, "velocity": [26, -0.2, 6], "opacity": 0.25 }
+	],
+	"particles": { "count": 220, "color": "#e6c9a0", "size": 0.09, "opacity": 0.55, "drift": [9, 0.3, 4], "sway": 0.8 },
+	"nightSky": {
+		"stars": { "count": 520, "visibility": 0.9, "milkyWay": true },
+		"bodies": [
+			{ "name": "Phobos", "diameterDeg": 0.7, "color": "#a89b8d", "azimuth": 40, "elevation": 48 },
+			{ "name": "Deimos", "diameterDeg": 0.2, "color": "#b9ad9e", "azimuth": 250, "elevation": 30 },
+			{ "name": "Earth", "diameterDeg": 0.12, "color": "#9fc4ff", "azimuth": 120, "elevation": 22 }
+		]
+	}
   }
 }
 

@@ -6,7 +6,19 @@
 	"hazards": ["no_solid_surface", "cryogenic_cold", "oxygen_poor_air"],
 	"sky": "#2c6579", "horizon": "#9acecc", "ground": "#68abae", "accent": "#beebdf", "rock": "#427b88", "sun": "#d8fbff", "fog": 1800,
 	"flight": { "startAltitude": 130, "minAltitude": 50, "maxAltitude": 255 },
-	"atmosphere": { "temperatureC": -197, "pressureKpa": 100, "radiationUsvH": 1.5, "turbulenceMs": 12, "scaleHeight": 28000 }
+	"atmosphere": { "temperatureC": -197, "pressureKpa": 100, "radiationUsvH": 1.5, "turbulenceMs": 12, "scaleHeight": 28000 },
+	"weather": [
+		{ "type": "precipitation", "count": 350, "color": "#c4f3f3", "length": 0.2, "width": 0.05, "velocity": [1.2, -1.4, 0.5], "opacity": 0.45 }
+	],
+	"particles": { "count": 180, "color": "#b6f0f0", "size": 0.08, "opacity": 0.5, "drift": [2.5, -0.5, 1.5], "sway": 0.7, "twinkle": 0.4 },
+	"nightSky": {
+		"stars": { "count": 380, "visibility": 0.7, "milkyWay": true },
+		"bodies": [
+			{ "name": "Titania", "diameterDeg": 0.35, "color": "#b4aaa0", "azimuth": 80, "elevation": 46 },
+			{ "name": "Oberon", "diameterDeg": 0.3, "color": "#9c9188", "azimuth": 215, "elevation": 33 },
+			{ "name": "Miranda", "diameterDeg": 0.12, "color": "#c9c9cf", "azimuth": 320, "elevation": 58 }
+		]
+	}
   }
 }
 

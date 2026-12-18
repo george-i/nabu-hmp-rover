@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu';
 import { seededRandom, surfaceTexture } from './earth-visuals.js';
+import { addNightSky } from './night-sky.js';
 import { DEFAULT_SUN_POSITION, getSunPosition, sunDirection } from './solar-conditions.js';
 
 export function planetTerrain(config) {
@@ -54,7 +55,7 @@ function sky(scene, config, track, sunlight) {
   dome.renderOrder = -3;
   scene.add(dome);
 
-  if (!config.atmosphere.pressureKpa) {
+  if (!config.atmosphere.pressureKpa && sunlight.directLight) {
     const random = seededRandom(config.seed + 11);
     const stars = new Float32Array(540 * 3);
     for (let i = 0; i < stars.length; i += 3) {
@@ -69,6 +70,8 @@ function sky(scene, config, track, sunlight) {
     points.setAttribute('position', new THREE.BufferAttribute(stars, 3));
     scene.add(new THREE.Points(points, track(new THREE.PointsMaterial({ color: '#b7bfcc', fog: false }))));
   }
+
+  addNightSky(scene, config, track, sunlight);
 
   if (config.rings) {
     const rings = new THREE.Group();
