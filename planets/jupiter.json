@@ -6,7 +6,21 @@
 	"hazards": ["no_solid_surface", "cryogenic_cold", "high_radiation", "severe_turbulence", "oxygen_poor_air"],
 	"sky": "#554858", "horizon": "#dcb192", "ground": "#b36e54", "accent": "#efd0a0", "rock": "#884539", "sun": "#ffd5ac", "fog": 2500,
 	"flight": { "startAltitude": 155, "minAltitude": 65, "maxAltitude": 300 },
-	"atmosphere": { "temperatureC": -145, "pressureKpa": 100, "radiationUsvH": 180, "turbulenceMs": 25, "scaleHeight": 27000 }
+	"atmosphere": { "temperatureC": -145, "pressureKpa": 100, "radiationUsvH": 180, "turbulenceMs": 25, "scaleHeight": 27000 },
+	"weather": [
+		{ "type": "lightning", "color": "#cfe0ff", "intensity": 3, "interval": [6, 16], "range": [200, 600], "bolt": [40, -110] },
+		{ "type": "precipitation", "count": 350, "color": "#f1e4c4", "length": 1.2, "width": 0.05, "velocity": [18, -3, 7], "opacity": 0.35 }
+	],
+	"particles": { "count": 200, "color": "#f1e4c4", "size": 0.1, "opacity": 0.5, "drift": [14, -0.8, 6], "sway": 1.4 },
+	"nightSky": {
+		"stars": { "count": 420, "visibility": 0.8, "milkyWay": true },
+		"bodies": [
+			{ "name": "Io", "diameterDeg": 0.6, "color": "#e6d27a", "azimuth": 35, "elevation": 55 },
+			{ "name": "Europa", "diameterDeg": 0.5, "color": "#e8e2d4", "azimuth": 95, "elevation": 40 },
+			{ "name": "Ganymede", "diameterDeg": 0.7, "color": "#a89c8c", "azimuth": 200, "elevation": 62 },
+			{ "name": "Callisto", "diameterDeg": 0.6, "color": "#7b6f64", "azimuth": 290, "elevation": 35 }
+		]
+	}
   }
 }
 

@@ -1,6 +1,9 @@
 import * as THREE from 'three/webgpu';
 import { createRoverRun } from './rover-run.js';
 import { addDaylight, plantForest, seededRandom, surfaceTexture } from './earth-visuals.js';
+import { addNightSky } from './night-sky.js';
+import { createAmbientParticles } from './particles.js';
+import { createWeather } from './weather.js';
 import { buildPlanetWorld } from './planet-world.js';
 import { buildHeavyRover } from './heavy-rover.js';
 import { orbitRover } from './rover-camera.js';
@@ -70,7 +73,7 @@ function buildValley(scene, config, track, { height, pad }) {
   return plantForest(scene, config, { height, pad }, track);
 }
 
-export async function mountPlanet(host, config, { signal, reportError, build, onUpdate, onRunEnded, sunPosition = DEFAULT_SUN_POSITION, planetName, location }) {
+export async function mountPlanet(host, config, { signal, reportError, build, onUpdate, onRunEnded, sunPosition = DEFAULT_SUN_POSITION, planetName, location, plate }) {
   const renderer = new THREE.WebGPURenderer({ antialias: true });
   const resources = new Set();
   const track = resource => {
@@ -108,17 +111,20 @@ export async function mountPlanet(host, config, { signal, reportError, build, on
     let world;
     if (config.type === 'earth-valley') {
       addDaylight(scene, config.size, track, sunlight);
+      addNightSky(scene, config, track, sunlight);
       const terrain = earthTerrain(config);
       world = { ...terrain, obstacles: buildValley(scene, config, track, terrain) };
       scene.fog.color.multiplyScalar(sunlight.ambientLight);
     } else {
       world = buildPlanetWorld(scene, config, track, sunlight);
     }
+    const particles = createAmbientParticles(scene, config, track, sunlight);
+    const weather = createWeather(scene, config, track, sunlight, world.height);
     const run = createRoverRun({ config, groundHeight: world.height, pad: world.pad, build, obstacles: world.obstacles, sunPosition, location });
     const reportRunTrace = createRunTraceReporter(onRunEnded, { planetName, locationName: location?.name });
 
     const camera = new THREE.PerspectiveCamera(53, 1, 0.1, config.size * 2);
-    const rover = buildHeavyRover(track);
+    const rover = buildHeavyRover(track, { plate, build });
     scene.add(rover.root);
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', `Exterior view of the rover at ${config.name}. Drag to orbit, scroll to zoom.`);
@@ -137,6 +143,8 @@ export async function mountPlanet(host, config, { signal, reportError, build, on
         time: performance.now(), pitch: -slope(1.5 * sin, 1.5 * cos) * groundBlend - (boosting ? 0.04 : 0),
         roll: slope(1.1 * cos, -1.1 * sin) * groundBlend });
       orbit.position(x, altitude + 1.35, z, heading, world.height);
+      particles?.update(performance.now() / 1000, x, altitude, z);
+      weather?.update(performance.now() / 1000, x, altitude, z);
       renderer.render(scene, camera);
     };
     const resize = () => {
@@ -198,7 +206,7 @@ export async function mountPlanet(host, config, { signal, reportError, build, on
         for (const key of ['x', 'z', 'altitude', 'heading', 'travel', 'steerAngle', 'hoverHeight']) {
           nextView[key] = THREE.MathUtils.lerp(previous[key], next[key], blend);
         }
-        if (nextView.boosting || nextView.hovering || Object.keys(nextView).some(key => nextView[key] !== view[key])) {
+        if (particles || weather || nextView.boosting || nextView.hovering || Object.keys(nextView).some(key => nextView[key] !== view[key])) {
           view = nextView;
           draw();
         }

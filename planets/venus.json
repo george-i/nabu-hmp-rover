@@ -5,7 +5,15 @@
 	"type": "rocky", "profile": "volcanic", "name": "Guinevere basalt plain", "seed": 24, "size": 2800,
     "hazards": ["extreme_heat", "dense_pressure", "oxygen_poor_air"],
 	"sky": "#a77038", "horizon": "#dba15d", "ground": "#654839", "accent": "#987052", "rock": "#362624", "sun": "#ffbd76", "fog": 530,
-	"atmosphere": { "temperatureC": 465, "pressureKpa": 9200, "radiationUsvH": 0.02, "turbulenceMs": 0.6, "scaleHeight": 15900 }
+	"atmosphere": { "temperatureC": 465, "pressureKpa": 9200, "radiationUsvH": 0.02, "turbulenceMs": 0.6, "scaleHeight": 15900 },
+	"weather": [
+		{ "type": "lightning", "color": "#ffd9a0", "intensity": 3, "interval": [5, 14], "range": [250, 700], "bolt": [260, -8] }
+	],
+	"particles": { "count": 160, "color": "#ff9a4a", "size": 0.07, "opacity": 0.6, "drift": [1.2, 1.1, 0.6], "sway": 0.6, "twinkle": 0.6 },
+	"nightSky": {
+		"stars": { "count": 24, "visibility": 0.12, "milkyWay": false },
+		"bodies": []
+	}
   }
 }
 

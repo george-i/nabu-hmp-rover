@@ -132,7 +132,7 @@ function SetupNavigation({ onBack, onContinue, disabled, label = 'Next' }) {
   );
 }
 
-function PlanetViewport({ planet, location, build, sunPosition, started, fuelCost, budgetUsd, onStart, onRunEnded, onBack, onRestart, setupHeading, visible, muted, setMuted, theme, setTheme }) {
+function PlanetViewport({ planet, location, build, sunPosition, plate, started, fuelCost, budgetUsd, onStart, onRunEnded, onBack, onRestart, setupHeading, visible, muted, setMuted, theme, setTheme }) {
   const { t, money, formatLocale } = useLocale();
   const { environment, name } = planet;
   const hasFuelPrice = Number.isSafeInteger(fuelCost);
@@ -162,7 +162,7 @@ function PlanetViewport({ planet, location, build, sunPosition, started, fuelCos
       const { mountPlanet } = await import('./earth.js');
       if (controller.signal.aborted) return;
       const session = await mountPlanet(canvasHost, environment, {
-        signal: controller.signal, reportError, build, sunPosition, planetName: name, location, onRunEnded,
+        signal: controller.signal, reportError, build, sunPosition, planetName: name, location, onRunEnded, plate,
         onUpdate: snapshot => { if (!controller.signal.aborted) setTelemetry(snapshot); },
       });
       if (controller.signal.aborted) session?.dispose();
@@ -178,7 +178,7 @@ function PlanetViewport({ planet, location, build, sunPosition, started, fuelCos
       drive.current?.dispose();
       drive.current = null;
     };
-  }, [environment, build, sunPosition, name, location, onRunEnded]);
+  }, [environment, build, sunPosition, name, location, onRunEnded, plate]);
 
   const phase = telemetry?.phase;
   const outcome = { passed: 'Build passed', failed: 'Run failed', ended: 'Run ended without a pass' }[phase];
@@ -340,7 +340,7 @@ function PlanetViewport({ planet, location, build, sunPosition, started, fuelCos
 const setupSteps = ['Planet', 'Location', 'Sun position', 'Components', 'Start'];
 const finalStep = setupSteps.length - 1;
 
-export default function Simulator({ build, visible, theme, setTheme, workflows, budgetUsd, onStartRun, onRunEnded }) {
+export default function Simulator({ build, visible, theme, setTheme, plate, workflows, budgetUsd, onStartRun, onRunEnded }) {
   const { t } = useLocale();
   const [step, setStep] = useState(0);
   const [planet, setPlanet] = useState(null);
@@ -451,7 +451,7 @@ export default function Simulator({ build, visible, theme, setTheme, workflows, 
           setStep(step + 1);
         }} />
       </>}
-      {step === finalStep && <PlanetViewport planet={planet} location={location} build={reviewedBuild} visible={visible} sunPosition={sunPosition}
+      {step === finalStep && <PlanetViewport planet={planet} location={location} build={reviewedBuild} visible={visible} sunPosition={sunPosition} plate={plate}
         started={started} budgetUsd={budgetUsd} fuelCost={getWorkflowFuelCost(workflows, planet.id, reviewedBuild.fuel)}
         onStart={start => {
           if (!onStartRun(planet, sunPosition, reviewedBuild, location.id, start)) return false;

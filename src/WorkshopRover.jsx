@@ -15,7 +15,7 @@ export function RoverThemes({ theme, setTheme }) {
   );
 }
 
-export default function WorkshopRover({ theme, setTheme, overlay }) {
+export default function WorkshopRover({ theme, setTheme, overlay, plate, build }) {
   const { t } = useLocale();
   const host = useRef(null);
   const session = useRef(null);
@@ -62,7 +62,7 @@ export default function WorkshopRover({ theme, setTheme, overlay }) {
       track(grid);
       grid.position.y = -0.01;
       scene.add(grid);
-      const rover = buildHeavyRover(track);
+      const rover = buildHeavyRover(track, { plate, build });
       scene.add(rover.root);
       const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 60);
       let firstFrame = true;
@@ -96,7 +96,7 @@ export default function WorkshopRover({ theme, setTheme, overlay }) {
     }
     mount().catch(fallback);
     return () => { if (!stopped) cleanUp(); };
-  }, []);
+  }, [plate, build]);
 
   useEffect(() => { if (ready) session.current?.setTheme(theme); }, [ready, theme]);
   useEffect(() => {

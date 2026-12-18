@@ -6,7 +6,20 @@
 	"hazards": ["no_solid_surface", "cryogenic_cold", "oxygen_poor_air"],
 	"sky": "#74645b", "horizon": "#e1caa0", "ground": "#bc9c69", "accent": "#ffe0a9", "rock": "#866841", "sun": "#ffedcb", "fog": 2600,
 	"rings": true, "flight": { "startAltitude": 140, "minAltitude": 45, "maxAltitude": 275 },
-	"atmosphere": { "temperatureC": -178, "pressureKpa": 100, "radiationUsvH": 5, "turbulenceMs": 16, "scaleHeight": 59000 }
+	"atmosphere": { "temperatureC": -178, "pressureKpa": 100, "radiationUsvH": 5, "turbulenceMs": 16, "scaleHeight": 59000 },
+	"weather": [
+		{ "type": "precipitation", "count": 450, "color": "#f3e6bd", "length": 0.25, "width": 0.06, "velocity": [3, -2.2, 1], "opacity": 0.5 },
+		{ "type": "lightning", "color": "#ffe9b8", "intensity": 2, "interval": [14, 35], "range": [250, 650], "bolt": [40, -110] }
+	],
+	"particles": { "count": 200, "color": "#ecd7a0", "size": 0.1, "opacity": 0.5, "drift": [8, 0.2, 3], "sway": 1 },
+	"nightSky": {
+		"stars": { "count": 420, "visibility": 0.8, "milkyWay": true },
+		"bodies": [
+			{ "name": "Titan", "diameterDeg": 0.6, "color": "#d9a14e", "azimuth": 60, "elevation": 50 },
+			{ "name": "Rhea", "diameterDeg": 0.3, "color": "#cfcac2", "azimuth": 150, "elevation": 28 },
+			{ "name": "Enceladus", "diameterDeg": 0.2, "color": "#f4f8ff", "azimuth": 305, "elevation": 44 }
+		]
+	}
   }
 }
 

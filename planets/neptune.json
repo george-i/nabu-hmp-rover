@@ -6,7 +6,19 @@
 	"hazards": ["no_solid_surface", "cryogenic_cold", "severe_turbulence", "oxygen_poor_air"],
 	"sky": "#203159", "horizon": "#88a8d7", "ground": "#3e5e9f", "accent": "#adc9ef", "rock": "#243777", "sun": "#d2dfff", "fog": 2300,
 	"flight": { "startAltitude": 175, "minAltitude": 95, "maxAltitude": 330 },
-	"atmosphere": { "temperatureC": -200, "pressureKpa": 100, "radiationUsvH": 2.2, "turbulenceMs": 44, "scaleHeight": 20000 }
+	"atmosphere": { "temperatureC": -200, "pressureKpa": 100, "radiationUsvH": 2.2, "turbulenceMs": 44, "scaleHeight": 20000 },
+	"weather": [
+		{ "type": "precipitation", "count": 500, "color": "#cfe0ff", "length": 2.4, "width": 0.03, "velocity": [30, -4, 11], "opacity": 0.4 },
+		{ "type": "lightning", "color": "#b6d0ff", "intensity": 2.5, "interval": [10, 28], "range": [200, 600], "bolt": [40, -110] }
+	],
+	"particles": { "count": 240, "color": "#d6e6ff", "size": 0.09, "opacity": 0.55, "drift": [22, -1.5, 9], "sway": 1.8 },
+	"nightSky": {
+		"stars": { "count": 380, "visibility": 0.7, "milkyWay": true },
+		"bodies": [
+			{ "name": "Triton", "diameterDeg": 0.55, "color": "#f2d9d0", "azimuth": 130, "elevation": 52 },
+			{ "name": "Proteus", "diameterDeg": 0.15, "color": "#8d8a88", "azimuth": 270, "elevation": 30 }
+		]
+	}
   }
 }
 

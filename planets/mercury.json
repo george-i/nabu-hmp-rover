@@ -5,7 +5,18 @@
 	"type": "rocky", "profile": "craters", "name": "Caloris rim", "seed": 11, "size": 2800,
     "hazards": ["vacuum", "oxygen_poor_air"],
 	"sky": "#070910", "horizon": "#111018", "ground": "#817b74", "accent": "#afa299", "rock": "#554e48", "sun": "#fff1d2",
-	"atmosphere": { "temperatureC": 105, "pressureKpa": 0, "radiationUsvH": 2.8, "turbulenceMs": 0, "lapseRate": 0 }
+	"atmosphere": { "temperatureC": 105, "pressureKpa": 0, "radiationUsvH": 2.8, "turbulenceMs": 0, "lapseRate": 0 },
+	"weather": [
+		{ "type": "meteors", "count": 3, "color": "#dfe6ff", "interval": [6, 14] }
+	],
+	"particles": { "count": 90, "color": "#bfb2a2", "size": 0.05, "opacity": 0.7, "drift": [0.15, 0.05, 0.1], "sway": 0.05, "twinkle": 0.8 },
+	"nightSky": {
+		"stars": { "count": 700, "visibility": 1, "milkyWay": true },
+		"bodies": [
+			{ "name": "Venus", "diameterDeg": 0.08, "color": "#fff0c8", "azimuth": 70, "elevation": 20 },
+			{ "name": "Earth", "diameterDeg": 0.1, "color": "#8fbaff", "azimuth": 230, "elevation": 36 }
+		]
+	}
   }
 }
 
