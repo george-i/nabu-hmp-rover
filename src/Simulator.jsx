@@ -132,8 +132,25 @@ function SetupNavigation({ onBack, onContinue, disabled, label = 'Next' }) {
   );
 }
 
-function PlanetViewport({ planet, location, build, sunPosition, plate, started, fuelCost, budgetUsd, onStart, onRunEnded, onBack, onRestart, setupHeading, visible, muted, setMuted, theme, setTheme }) {
+function PlanetViewport({ planet, location, build, sunPosition, plate, started, fuelCost, budgetUsd, onCoin, onStart, onRunEnded, onBack, onRestart, setupHeading, visible, muted, setMuted, theme, setTheme }) {
   const { t, money, formatLocale } = useLocale();
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
+  const coinHandler = useRef(null);
+  coinHandler.current = distance => {
+    if (!mutedRef.current) sound.current?.coin();
+    onCoin?.(distance);
+  };
+  const collisionHandler = useRef(null);
+  collisionHandler.current = ({ kind, volume }) => {
+    if (!mutedRef.current) sound.current?.crash(volume, kind === 'player');
+  };
+  const [countdown, setCountdown] = useState(null);
+  const countdownHandler = useRef(null);
+  countdownHandler.current = value => {
+    setCountdown(value);
+    if (value !== null && !mutedRef.current) sound.current?.beep(value === 0);
+  };
   const { environment, name } = planet;
   const hasFuelPrice = Number.isSafeInteger(fuelCost);
   const canAfford = hasFuelPrice && (fuelCost === 0 || fuelCost <= budgetUsd);
@@ -163,6 +180,9 @@ function PlanetViewport({ planet, location, build, sunPosition, plate, started, 
       if (controller.signal.aborted) return;
       const session = await mountPlanet(canvasHost, environment, {
         signal: controller.signal, reportError, build, sunPosition, planetName: name, location, onRunEnded, plate,
+        onCoin: distance => coinHandler.current?.(distance),
+        onCollision: event => collisionHandler.current?.(event),
+        onCountdown: value => countdownHandler.current?.(value),
         onUpdate: snapshot => { if (!controller.signal.aborted) setTelemetry(snapshot); },
       });
       if (controller.signal.aborted) session?.dispose();
@@ -303,6 +323,9 @@ function PlanetViewport({ planet, location, build, sunPosition, plate, started, 
       <div className="planet-viewport" hidden={!started} data-flight-state={outcome ? phase : started ? 'launch' : undefined}>
         <div className="canvas-host" ref={viewport} inert={logMaximized || showResult} />
         <p className="viewport-overlay" role="status" hidden={status.kind === 'ready'}>{statusText}</p>
+        {countdown !== null && !showResult && (
+          <p className="start-countdown" role="status" aria-live="assertive" key={countdown}>{countdown === 0 ? t('GO!') : countdown}</p>
+        )}
         {started && status.kind === 'ready' && telemetry && (
           <Cockpit telemetry={telemetry} planetName={name} flight={environment.flight} hasThrusters={hasThrusters} drive={drive} onRestart={restart}
             muted={muted} onToggleSound={toggleSound} blocked={showResult} logRef={logRef}
@@ -340,7 +363,7 @@ function PlanetViewport({ planet, location, build, sunPosition, plate, started, 
 const setupSteps = ['Planet', 'Location', 'Sun position', 'Components', 'Start'];
 const finalStep = setupSteps.length - 1;
 
-export default function Simulator({ build, visible, theme, setTheme, plate, workflows, budgetUsd, onStartRun, onRunEnded }) {
+export default function Simulator({ build, visible, theme, setTheme, plate, workflows, budgetUsd, onStartRun, onRunEnded, onCoin }) {
   const { t } = useLocale();
   const [step, setStep] = useState(0);
   const [planet, setPlanet] = useState(null);
@@ -391,11 +414,13 @@ export default function Simulator({ build, visible, theme, setTheme, plate, work
         <SetupContent key={step}>
           {setupHeading}
           {step === 0 && <>
+            {budgetUsd <= 0 && <p role="status" className="planet-intro">{t('The budget is spent. You can only load a saved planet workflow.')}</p>}
             <ul className="planet-grid">
               {planets.map(entry => {
                 const workflow = workflows.find(saved => saved.planetId === entry.id);
                 return <li className="planet-card" key={entry.id}>
                   <button type="button" className="planet-select" data-planet={entry.id} aria-pressed={planet?.id === entry.id}
+                    disabled={budgetUsd <= 0 && !workflow}
                     onClick={() => {
                       if (planet?.id !== entry.id) setLocation(null);
                       setPlanet(entry);
@@ -453,6 +478,7 @@ export default function Simulator({ build, visible, theme, setTheme, plate, work
       </>}
       {step === finalStep && <PlanetViewport planet={planet} location={location} build={reviewedBuild} visible={visible} sunPosition={sunPosition} plate={plate}
         started={started} budgetUsd={budgetUsd} fuelCost={getWorkflowFuelCost(workflows, planet.id, reviewedBuild.fuel)}
+        onCoin={distance => onCoin?.(planet.name, distance)}
         onStart={start => {
           if (!onStartRun(planet, sunPosition, reviewedBuild, location.id, start)) return false;
           setStarted(true);

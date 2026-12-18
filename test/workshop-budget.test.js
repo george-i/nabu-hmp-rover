@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { componentGroups, defaultBuild } from '../src/build-compatibility.js';
 import { recordPlanetWorkflow, saveSimulationWorkflows } from '../src/simulation-workflows.js';
-import { fuelPricesUsd, getWorkshopBudget, loadWorkshop, prepareWorkshopRun, saveWorkshop,
-  STARTING_BUDGET_USD, WORKSHOP_STORAGE_KEY } from '../src/workshop-budget.js';
+import { chargeFailedRun, collectCoin, COIN_VALUE_USD, fuelPricesUsd, getWorkshopBudget, loadWorkshop, ownsComponent, prepareWorkshopRun, purchaseComponent, saveWorkshop,
+  STARTING_BUDGET_USD, workshopBudget, WORKSHOP_STORAGE_KEY } from '../src/workshop-budget.js';
+import { coinReached, coinSlots } from '../src/coins.js';
+import { raceLines } from '../src/finish-lines.js';
 
 const earth = { id: 'earth', name: 'Earth', environment: { name: 'Cedar Lake' } };
 const mars = { id: 'mars', name: 'Mars', environment: { name: 'Dunes' } };
@@ -14,6 +16,51 @@ function memoryStorage() {
   const values = new Map();
   return { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
 }
+
+test('a failed run deducts the fuel cost from the budget, capped at the remaining balance', () => {
+  const first = prepareWorkshopRun(emptyWorkshop, earth, 'high_sun', defaultBuild, 'lisbon');
+  const failed = chargeFailedRun(first, { planetName: 'Earth', fuelId: 'electric' });
+  assert.equal(getWorkshopBudget(failed.workflows), STARTING_BUDGET_USD - 2 * fuelPricesUsd.electric);
+  assert.equal(chargeFailedRun(first, { planetName: 'Pluto', fuelId: 'electric' }), first);
+  const nearlyBroke = { workflows: [{ ...first.workflows[0], failureCostUsd: STARTING_BUDGET_USD - fuelPricesUsd.electric - 5000 }] };
+  assert.equal(getWorkshopBudget(chargeFailedRun(nearlyBroke, { planetName: 'Earth', fuelId: 'nuclear' }).workflows), 0);
+});
+
+test('premium components are bought from the budget once and persist', () => {
+  assert.ok(componentGroups.every(group => group.components.every(part => Number.isSafeInteger(part.priceUsd))));
+  assert.ok(ownsComponent(emptyWorkshop, 'polymer_hull') && !ownsComponent(emptyWorkshop, 'titanium_hull'));
+  const bought = purchaseComponent(emptyWorkshop, 'titanium_hull');
+  assert.equal(workshopBudget(bought), STARTING_BUDGET_USD - 35000);
+  assert.equal(purchaseComponent(bought, 'titanium_hull'), null);
+  const broke = { workflows: [{ failureCostUsd: STARTING_BUDGET_USD - 1000 }], purchases: [] };
+  assert.equal(purchaseComponent(broke, 'lidar'), null);
+  const storage = memoryStorage();
+  saveWorkshop(storage, bought);
+  assert.deepEqual(loadWorkshop(storage).purchases, ['titanium_hull']);
+  const run = prepareWorkshopRun(bought, earth, 'high_sun', defaultBuild, 'lisbon');
+  assert.deepEqual(collectCoin(run, { planetName: 'Earth' }).purchases, ['titanium_hull']);
+});
+
+test('every collected coin adds to the budget again, including on repeat runs', () => {
+  const first = prepareWorkshopRun(emptyWorkshop, earth, 'high_sun', defaultBuild, 'lisbon');
+  const one = collectCoin(first, { planetName: 'Earth' });
+  const two = collectCoin(one, { planetName: 'Earth' });
+  assert.equal(getWorkshopBudget(two.workflows), getWorkshopBudget(first.workflows) + 2 * COIN_VALUE_USD);
+  assert.equal(collectCoin(one, { planetName: 'Pluto' }), one);
+});
+
+test('coins sit every 100 m along the run and are picked up by proximity', () => {
+  const slots = coinSlots({ config: { size: 2800 }, pad: { x: 0, z: -588 }, groundHeight: () => 0 });
+  assert.deepEqual(slots.map(slot => slot.distance), [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]);
+  assert.equal(coinReached(slots[0], { x: 1, z: slots[0].z, altitude: 1.5 }), true);
+  assert.equal(coinReached(slots[0], { x: 20, z: slots[0].z, altitude: 1.5 }), false);
+});
+
+test('start line sits on the pad and the finish line 1,000 m ahead when it fits the range', () => {
+  const lines = raceLines({ config: { size: 2800 }, pad: { x: 0, z: -588 }, groundHeight: () => 0 });
+  assert.deepEqual(lines.map(line => [line.kind, line.z]), [['start', -588], ['finish', 412]]);
+  assert.equal(raceLines({ config: { size: 1000 }, pad: { x: 0, z: -200 }, groundHeight: () => 0 }).length, 1);
+});
 
 test('the first run charges its selected fuel once, while repeat runs keep the originally paid charge', () => {
   const first = prepareWorkshopRun(emptyWorkshop, earth, 'high_sun', defaultBuild, 'lisbon');
@@ -61,7 +108,7 @@ test('deletion restores the original charge immediately and after reload, ignori
   const deleted = { workflows: restored.workflows.filter(workflow => workflow.planetId !== mars.id) };
   assert.equal(getWorkshopBudget(deleted.workflows), STARTING_BUDGET_USD - fuelPricesUsd.electric);
   saveWorkshop(storage, deleted);
-  assert.deepEqual(JSON.parse(storage.getItem(WORKSHOP_STORAGE_KEY)), deleted);
+  assert.deepEqual(JSON.parse(storage.getItem(WORKSHOP_STORAGE_KEY)), { ...deleted, purchases: [] });
   assert.equal(getWorkshopBudget(loadWorkshop(storage).workflows), STARTING_BUDGET_USD - fuelPricesUsd.electric);
   saveWorkshop(storage, emptyWorkshop);
   assert.equal(getWorkshopBudget(loadWorkshop(storage).workflows), STARTING_BUDGET_USD);

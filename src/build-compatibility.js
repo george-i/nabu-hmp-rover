@@ -7,6 +7,7 @@ export const defaultBuild = Object.freeze(Object.fromEntries(catalog.map(group =
 const engines = catalog.find(group => group.id === 'engine').components;
 const motionComponents = catalog.find(group => group.id === 'motion').components;
 const componentNames = new Map(catalog.flatMap(group => group.components.map(part => [part.id, part.name])));
+export const componentPricesUsd = new Map(catalog.flatMap(group => group.components.map(part => [part.id, part.priceUsd ?? 0])));
 const failureMessages = new Map(rules.map(rule => [`${hazards[rule.hazard]} — ${componentNames.get(rule.component)}: ${rule.effect}`, rule]));
 
 export const isCompatibilityFailureMessage = text => failureMessages.has(text);

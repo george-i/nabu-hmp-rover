@@ -54,6 +54,66 @@ export function createSimulatorAudio(hasThrusters) {
 
   return {
     unlock() { return context.resume(); },
+    coin() {
+      const start = context.currentTime;
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.35, start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.45);
+      gain.connect(master);
+      for (const [frequency, offset] of [[988, 0], [1319, 0.09]]) {
+        const tone = context.createOscillator();
+        tone.type = 'square';
+        tone.frequency.value = frequency;
+        tone.connect(gain);
+        tone.start(start + offset);
+        tone.stop(start + 0.46);
+      }
+    },
+    beep(go = false) {
+      const start = context.currentTime;
+      const tone = context.createOscillator();
+      const gain = context.createGain();
+      tone.type = 'sine';
+      tone.frequency.value = go ? 880 : 440;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.3, start + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + (go ? 0.6 : 0.22));
+      tone.connect(gain).connect(context.destination);
+      tone.start(start);
+      tone.stop(start + 0.65);
+    },
+    crash(volume = 1, heavy = true) {
+      const start = context.currentTime;
+      const level = Math.min(1, Math.max(0, volume));
+      const length = heavy ? 0.7 : 0.45;
+      const gain = context.createGain();
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(0.8 * level + 0.0001, start + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+      const filter = context.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(heavy ? 2600 : 1800, start);
+      filter.frequency.exponentialRampToValueAtTime(220, start + length);
+      const burst = context.createBufferSource();
+      burst.buffer = buffer;
+      burst.connect(filter).connect(gain).connect(context.destination);
+      burst.start(start, Math.random() * 5);
+      burst.stop(start + length);
+      // Low thud plus a metallic clank.
+      for (const [type, from, to, peak] of [['sine', heavy ? 120 : 160, 40, 0.9], ['square', heavy ? 340 : 480, 190, 0.25]]) {
+        const tone = context.createOscillator();
+        const toneGain = context.createGain();
+        tone.type = type;
+        tone.frequency.setValueAtTime(from, start);
+        tone.frequency.exponentialRampToValueAtTime(to, start + length * 0.6);
+        toneGain.gain.setValueAtTime(peak * level + 0.0001, start);
+        toneGain.gain.exponentialRampToValueAtTime(0.0001, start + length * 0.6);
+        tone.connect(toneGain).connect(context.destination);
+        tone.start(start);
+        tone.stop(start + length);
+      }
+    },
     setEnabled(value) {
       if (enabled === value) return;
       enabled = value;

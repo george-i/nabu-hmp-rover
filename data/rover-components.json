@@ -1,26 +1,24 @@
 [
   { "id": "hull", "name": "Body / hull", "default": "polymer_hull", "components": [
-    { "id": "polymer_hull", "name": "Basic polymer hull" }, { "id": "aluminum_hull", "name": "Aluminum alloy hull" },
-    { "id": "titanium_hull", "name": "Titanium pressure hull" }, { "id": "ceramic_hull", "name": "Ceramic composite hull" }
+    { "id": "polymer_hull", "name": "Basic polymer hull", "priceUsd": 0 }, { "id": "aluminum_hull", "name": "Aluminum alloy hull", "priceUsd": 12000 },
+    { "id": "titanium_hull", "name": "Titanium pressure hull", "priceUsd": 35000 }, { "id": "ceramic_hull", "name": "Ceramic composite hull", "priceUsd": 28000 }
   ] },
   { "id": "engine", "name": "Engine", "default": "brushless_motor", "components": [
-    { "id": "brushless_motor", "name": "Brushless motor", "fuels": ["electric"] },
-    { "id": "turbine", "name": "Air-breathing turbine", "fuels": ["gas", "gasoline"] },
-    { "id": "piston_engine", "name": "Piston engine", "fuels": ["gasoline"] },
-    { "id": "sealed_drive", "name": "Sealed drive unit", "fuels": ["electric", "gas", "nuclear"] }
+    { "id": "brushless_motor", "name": "Brushless motor", "fuels": ["electric"], "priceUsd": 0 },
+    { "id": "turbine", "name": "Air-breathing turbine", "fuels": ["gas", "gasoline"], "priceUsd": 30000 },
+    { "id": "piston_engine", "name": "Piston engine", "fuels": ["gasoline"], "priceUsd": 18000 },
+    { "id": "sealed_drive", "name": "Sealed drive unit", "fuels": ["electric", "gas", "nuclear"], "priceUsd": 40000 }
   ] },
   { "id": "fuel", "name": "Fueling type", "default": "electric", "components": [
-    { "id": "electric", "name": "Electric battery" }, { "id": "gas", "name": "Compressed gas" },
-    { "id": "nuclear", "name": "Nuclear power module" }, { "id": "gasoline", "name": "Gasoline" }
+    { "id": "electric", "name": "Electric battery", "priceUsd": 0 }, { "id": "gas", "name": "Compressed gas", "priceUsd": 0 },
+    { "id": "nuclear", "name": "Nuclear power module", "priceUsd": 0 }, { "id": "gasoline", "name": "Gasoline", "priceUsd": 0 }
   ] },
   { "id": "sensor", "name": "Sensor", "default": "optical_camera", "components": [
-    { "id": "optical_camera", "name": "Optical camera" }, { "id": "lidar", "name": "LiDAR" },
-    { "id": "terrain_radar", "name": "Terrain radar" }, { "id": "hardened_radar", "name": "Hardened radar" }
+    { "id": "optical_camera", "name": "Optical camera", "priceUsd": 0 }, { "id": "lidar", "name": "LiDAR", "priceUsd": 22000 },
+    { "id": "terrain_radar", "name": "Terrain radar", "priceUsd": 30000 }, { "id": "hardened_radar", "name": "Hardened radar", "priceUsd": 45000 }
   ] },
   { "id": "motion", "name": "Motion", "default": "wheels", "components": [
-    { "id": "wheels", "name": "Wheels" }, { "id": "thrusters", "name": "Thrusters", "verticalControl": true },
-    { "id": "stabilized_thrusters", "name": "Stabilized thrusters", "verticalControl": true }
+    { "id": "wheels", "name": "Wheels", "priceUsd": 0 }, { "id": "thrusters", "name": "Thrusters", "verticalControl": true, "priceUsd": 38000 },
+    { "id": "stabilized_thrusters", "name": "Stabilized thrusters", "verticalControl": true, "priceUsd": 55000 }
   ] }
 ]
-
-

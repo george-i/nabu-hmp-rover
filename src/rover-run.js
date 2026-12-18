@@ -156,6 +156,7 @@ export function createRoverRun({ config, groundHeight, pad, build: selection = d
     },
     end() { if (phase === 'running') finish('ended', 'Engineer ended the simulation before qualification.'); },
     interrupt() { if (phase === 'running') finish('failed', 'Simulation interrupted because the renderer stopped.'); },
+    crash(text) { if (phase === 'running') finish('failed', `Incident: ${text} Run failed.`); },
     setControls({ throttle = 0, turn = 0, boost = false, hover = false } = {}) {
       if (phase === 'running') controls = { throttle, turn, boost, hover: hasThrusters && hover };
     },

@@ -65,11 +65,16 @@ export function buildHeavyRover(track, { plate, build } = {}) {
   if (plateText) {
     const texture = track(licensePlateTexture(plateText));
     const mount = new THREE.Mesh(track(new THREE.BoxGeometry(1.0, 0.34, 0.03)), track(new THREE.MeshStandardMaterial({ color: 0x25262a, metalness: 0.5, roughness: 0.5 })));
-    mount.position.set(0, 0.42, -1.665);
+    mount.position.set(0, 0.3, -2.13);
     const face = new THREE.Mesh(track(new THREE.PlaneGeometry(0.94, 0.294)), track(new THREE.MeshBasicMaterial({ map: texture })));
-    face.position.set(0, 0.42, -1.682);
+    face.position.set(0, 0.3, -2.147);
     face.rotation.y = Math.PI;
-    body.add(mount, face);
+    const frontMount = mount.clone();
+    frontMount.position.set(0, 0.0, 2.13);
+    const frontFace = face.clone();
+    frontFace.position.set(0, 0.0, 2.147);
+    frontFace.rotation.y = 0;
+    body.add(mount, face, frontMount, frontFace);
   }
   const box = track(new THREE.BoxGeometry());
   const tire = track(hollowWheel());
@@ -93,19 +98,33 @@ export function buildHeavyRover(track, { plate, build } = {}) {
   }
 
   const { hull, trim, frame, glow, thruster } = paint;
-  part(trim, [0, -0.15, -0.05], [1.45, 0.34, 3.25]);
-  part(frame, [0, -0.45, 1.38], [1.85, 0.22, 0.26]);
-  part(trim, [0, -0.45, 1.38], [0.46, 0.36, 0.42]);
-  part(hull, [0, 0.56, -0.58], [1.82, 0.98, 2.15]);
-  part(hull, [0, 1.20, -0.58], [1.48, 0.30, 2.05]);
-  part(frame, [0, 0.14, 1.48], [1.56, 0.34, 0.72], [0.18, 0, 0]);
-  part(frame, [0, 0.58, 1.24], [1.62, 0.82, 0.92]);
-  part(glass, [0, 0.58, 1.66], [1.46, 0.66, 0.14], [-0.18, 0, 0]);
-  for (const x of [-0.74, 0, 0.74]) part(frame, [x, 0.58, 1.71], [0.10, 0.72, 0.10], [-0.18, 0, 0]);
-  part(glass, [0, 1.04, 1.46], [1.34, 0.24, 0.12], [-0.68, 0, 0]);
-  part(hull, [0, 1.18, 1.18], [1.42, 0.18, 0.62]);
-  part(glow, [0, 1.24, 1.48], [0.92, 0.07, 0.09], [-0.25, 0, 0]);
-  for (const x of [-0.64, -0.50, 0.50, 0.64]) part(glow, [x, 1.16, 1.58], [0.11, 0.11, 0.10]);
+  const headlight = track(new THREE.MeshBasicMaterial({ color: 0xf4f8ff, toneMapped: false }));
+  const taillight = track(new THREE.MeshBasicMaterial({ color: 0xd2202c, toneMapped: false }));
+  // Compact luxury SUV body: lower cladding, painted shell, greenhouse, split grille.
+  part(trim, [0, -0.15, 0], [2.0, 0.3, 4.2]);
+  part(hull, [0, 0.25, 0], [2.1, 0.62, 4.2]);
+  part(hull, [0, 0.55, 1.5], [2.0, 0.12, 1.2], [0.08, 0, 0]);
+  part(glass, [0, 0.88, -0.4], [1.86, 0.6, 2.6]);
+  for (const side of [-1, 1]) {
+    part(hull, [side * 0.94, 0.88, -0.4], [0.1, 0.6, 2.62]);
+    part(glass, [side * 0.96, 0.9, -0.2], [0.03, 0.44, 1.9]);
+    part(trim, [side * 1.07, 0.7, -0.4], [0.03, 0.03, 2.4]);
+    part(trim, [side * 1.12, 0.62, 0.62], [0.12, 0.1, 0.16]);
+    part(trim, [side * 1.06, 0.18, 0.35], [0.03, 0.5, 0.03]);
+    part(trim, [side * 1.06, 0.18, -1.0], [0.03, 0.5, 0.03]);
+    part(headlight, [side * 0.78, 0.46, 2.11], [0.46, 0.1, 0.05]);
+    part(taillight, [side * 0.78, 0.46, -2.11], [0.5, 0.1, 0.05]);
+  }
+  part(glass, [0, 0.88, 1.0], [1.8, 0.62, 0.06], [-0.62, 0, 0]);
+  part(glass, [0, 0.88, -1.78], [1.8, 0.62, 0.06], [0.28, 0, 0]);
+  part(trim, [0, 1.2, -0.4], [1.9, 0.08, 2.6]);
+  for (const x of [-0.78, 0.78]) part(frame, [x, 1.27, -0.4], [0.06, 0.05, 2.4]);
+  for (const x of [-0.37, 0.37]) {
+    part(trim, [x, 0.34, 2.11], [0.56, 0.42, 0.05]);
+    part(frame, [x, 0.34, 2.14], [0.5, 0.36, 0.02]);
+  }
+  part(trim, [0, 0.0, 2.11], [1.5, 0.22, 0.05]);
+  part(trim, [0, 0.0, -2.11], [1.5, 0.2, 0.05]);
 
   const choice = { hull: 'polymer_hull', engine: 'brushless_motor', fuel: 'electric', sensor: 'optical_camera', motion: 'wheels', ...build };
   const cyl = (mat, position, rTop, rBottom, height, rotation = [0, 0, 0], parent = body) => {
@@ -125,18 +144,18 @@ export function buildHeavyRover(track, { plate, build } = {}) {
   hull.metalness = hullMetal;
   hull.roughness = hullRough;
   if (choice.hull === 'aluminum_hull') {
-    for (const z of [-1.4, -1.0, -0.6, -0.2, 0.2]) part(trim, [0, 1.36, z], [1.46, 0.03, 0.05]);
-    for (const side of [-1, 1]) for (const z of [-1.3, -0.58, 0.14]) part(steel, [side * 0.92, 0.9, z], [0.03, 0.05, 0.05]);
+    for (const z of [-1.4, -1.0, -0.6, -0.2, 0.2]) part(trim, [0, 1.26, z], [1.8, 0.03, 0.05]);
+    for (const side of [-1, 1]) for (const z of [-1.3, -0.58, 0.14]) part(steel, [side * 1.07, 0.45, z], [0.03, 0.05, 0.05]);
   } else if (choice.hull === 'titanium_hull') {
     for (const side of [-1, 1]) {
-      part(frame, [side * 1.0, 0.56, -0.58], [0.07, 0.84, 1.95]);
-      part(trim, [side * 1.0, 0.56, -0.58], [0.09, 0.08, 1.7]);
+      part(frame, [side * 1.07, 0.25, 0], [0.04, 0.5, 3.4]);
+      part(trim, [side * 1.08, 0.25, 0], [0.05, 0.08, 3.0]);
     }
-    part(frame, [0, 1.37, -0.58], [1.1, 0.05, 1.7]);
-    for (const z of [-1.35, -0.58, 0.2]) part(steel, [0, 1.41, z], [0.16, 0.04, 0.16]);
+    part(frame, [0, 1.27, -0.4], [1.1, 0.05, 1.7]);
+    for (const z of [-1.35, -0.58, 0.2]) part(steel, [0, 1.3, z], [0.16, 0.04, 0.16]);
   } else if (choice.hull === 'ceramic_hull') {
-    for (const side of [-1, 1]) for (const z of [-1.3, -0.9, -0.5, -0.1]) part(trim, [side * 0.92, 0.56, z], [0.02, 0.9, 0.025]);
-    for (const x of [-0.45, 0, 0.45]) part(trim, [x, 1.36, -0.58], [0.025, 0.02, 1.9]);
+    for (const side of [-1, 1]) for (const z of [-1.3, -0.9, -0.5, -0.1]) part(trim, [side * 1.07, 0.25, z], [0.02, 0.56, 0.025]);
+    for (const x of [-0.45, 0, 0.45]) part(trim, [x, 1.26, -0.4], [0.025, 0.02, 2.4]);
   }
 
   const engineMount = [0, 1.5, -1.15];
@@ -220,23 +239,14 @@ export function buildHeavyRover(track, { plate, build } = {}) {
   const boosters = [];
   const jets = [];
   for (const side of [-1, 1]) {
-    part(frame, [side * 0.94, 0.48, -0.58], [0.10, 0.54, 2.08]);
-    for (const z of [-0.18, -1.02]) part(glass, [side * 0.98, 0.64, z], [0.04, 0.14, 0.66]);
-    part(frame, [side * 0.93, 0.52, 0.58], [0.08, 0.88, 0.50]);
-    part(glass, [side * 0.96, 0.72, 0.58], [0.04, 0.34, 0.32]);
-    part(glass, [side * 0.82, 0.58, 1.24], [0.06, 0.62, 0.64]);
-    const rail = side * 0.58;
-    part(frame, [rail, 1.38, -0.45], [0.06, 0.06, 2.15]);
-    for (const z of [-1.35, -0.45, 0.45]) part(frame, [rail, 1.31, z], [0.05, 0.14, 0.05]);
-    part(solar, [rail * 1.15, 1.24, -0.82], [0.46, 0.05, 0.92], [0, 0, -rail * 0.42]);
-    part(glow, [side * 0.45, 0.14, 1.85], [0.24, 0.07, 0.07]);
     part(trim, [side * 0.52, 0.35, -1.75], [0.34, 0.32, 0.28]);
     boosters.push(part(thruster, [side * 0.52, 0.35, -2.25], [0.24, 0.22, 0.85]));
     for (const z of [-1, 1]) jets.push(part(glow, [side * 0.72, -0.35, z], [0.26, 1, 0.26]));
 
-    for (const [z, steerFactor, width] of [[1.38, 1, 1.16], [0, 0, 1.18], [-1.32, -0.75, 1.16]]) {
+    for (const [z, steerFactor, width] of [[1.35, 1, 1.0], [-1.35, 0, 1.0]]) {
       const x = side * width;
       part(frame, [x * 0.72, -0.32, z], [0.42, 0.14, 0.16]);
+      part(trim, [side * 1.08, 0.13, z], [0.08, 0.14, 1.3]);
       const pivot = new THREE.Group();
       pivot.position.set(x, -0.48, z);
       const wheel = new THREE.Mesh(tire, rubber);

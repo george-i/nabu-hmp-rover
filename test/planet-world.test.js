@@ -12,11 +12,90 @@ import { createRoverRun, MAX_SPEED, PASS_DISTANCE } from '../src/rover-run.js';
 import { componentGroups, defaultBuild } from '../src/build-compatibility.js';
 import hazards from '../data/hazards.json' with { type: 'json' };
 import rules from '../data/compatibility.json' with { type: 'json' };
+import { planObstacles } from '../src/obstacles.js';
+import { coinSlots } from '../src/coins.js';
+import { createNpcFleet } from '../src/npc-rovers.js';
+import { earthTerrain } from '../src/earth.js';
+import { applyEarthGeography, earthSiteIds } from '../src/earth-geography.js';
+
+test('each Earth location has its own terrain and a clear starting pad', () => {
+  const earth = JSON.parse(readFileSync(new URL('../planets/earth.json', import.meta.url), 'utf8')).environment;
+  const profiles = earthSiteIds().map(id => {
+    const config = applyEarthGeography(earth, id);
+    const { height, pad } = earthTerrain(config);
+    assert.equal(height(pad.x, pad.z), pad.y, `${id} pad is level`);
+    const samples = [];
+    for (let x = -1200; x <= 1200; x += 120) for (let z = -1200; z <= 1200; z += 120) samples.push(height(x, z));
+    return { id, signature: samples.map(value => value.toFixed(1)).join(), wet: Math.min(...samples) < config.waterLevel, max: Math.max(...samples) };
+  });
+  assert.equal(new Set(profiles.map(profile => profile.signature)).size, profiles.length);
+  const byId = Object.fromEntries(profiles.map(profile => [profile.id, profile]));
+  assert.ok(byId.cairo.wet && byId.tokyo.wet && byId.hobart.wet && byId.quito.wet, 'every site holds water');
+  for (const id of earthSiteIds()) {
+    const g = applyEarthGeography(earth, id);
+    assert.ok(g.geography.rivers.length && g.geography.lakes.length && g.geography.peaks.length, `${id} has river, lake and mountain`);
+    assert.ok(g.animals.ground.count > 0 && g.animals.birds.count > 0, `${id} has animals`);
+  }
+  assert.ok(byId.quito.max > byId.tokyo.max + 10, 'Quito sits among mountains');
+});
+test('NPC rovers drive toward coins on every planet, and crashed rovers stay stopped', () => {
+  for (const { id, environment: config } of catalog) {
+    const terrain = id === 'earth' ? earthTerrain(config) : planetTerrain(config);
+    const obstacles = planObstacles({ config, pad: terrain.pad, height: terrain.height, id }).flatMap(item => item.colliders);
+    const fleet = createNpcFleet({ config, pad: terrain.pad, groundHeight: terrain.height, obstacles });
+    assert.ok(fleet.npcs.length >= 2, `${id} spawned ${fleet.npcs.length} NPCs`);
+    let coins = coinSlots({ config, pad: terrain.pad, groundHeight: terrain.height });
+    const player = { x: terrain.pad.x, z: terrain.pad.z, altitude: terrain.height(terrain.pad.x, terrain.pad.z) };
+    let collected = 0;
+    fleet.start();
+    for (let step = 0; step < 60 * 90; step++) {
+      for (const event of fleet.update(1 / 60, player, coins)) {
+        if (event.type === 'coin') { collected++; coins = coins.filter(slot => slot !== event.slot); }
+      }
+    }
+    assert.ok(collected > 0, `${id} NPCs collected no coins`);
+    const stopped = fleet.npcs.filter(npc => npc.state !== 'driving').map(npc => [npc.x, npc.z]);
+    fleet.update(1, player, coins);
+    assert.deepEqual(fleet.npcs.filter(npc => npc.state !== 'driving').map(npc => [npc.x, npc.z]).slice(0, stopped.length), stopped);
+  }
+});
+
+test('two NPC rovers that collide both stop, and ramming one ends the player run', () => {
+  const config = additional[0].environment;
+  const terrain = planetTerrain(config);
+  const fleet = createNpcFleet({ config, pad: terrain.pad, groundHeight: terrain.height, obstacles: [] });
+  const [a, b] = fleet.npcs;
+  Object.assign(a, { x: 0, z: 0, heading: Math.PI / 2, speed: 10, skill: 0 });
+  Object.assign(b, { x: 2, z: 0, heading: -Math.PI / 2, speed: 10, skill: 0 });
+  fleet.start();
+  const events = fleet.update(1 / 60, null, []);
+  assert.deepEqual([a.state, b.state], ['crashed', 'crashed']);
+  assert.equal(events.filter(event => event.type === 'crash').length, 2);
+  const player = { x: a.x, z: a.z, altitude: a.altitude };
+  assert.ok(fleet.update(1 / 60, player, []).some(event => event.type === 'player-collision'));
+});
 
 const directory = new URL('../planets/', import.meta.url);
 const catalog = readdirSync(directory).filter(name => name.endsWith('.json')).map(name =>
   JSON.parse(readFileSync(new URL(name, directory), 'utf8')));
 const additional = catalog.filter(planet => planet.id !== 'earth');
+
+test('every planet gets physical obstacles that keep the start, coins and finish gate clear', () => {
+  for (const { id, environment: config } of catalog) {
+    const terrain = id === 'earth' ? earthTerrain(config) : planetTerrain(config);
+    const plan = planObstacles({ config, pad: terrain.pad, height: terrain.height, id });
+    assert.ok(plan.length >= 20, `${id} has ${plan.length} obstacles`);
+    for (const { colliders, reach } of plan) {
+      for (const collider of colliders) {
+        const along = collider.z - terrain.pad.z;
+        assert.ok(along > 40 && along < 1000 && collider.top > collider.bottom, id);
+        const gate = Math.round(along / 100) * 100;
+        assert.ok(Math.hypot(collider.x - terrain.pad.x, along - gate) > 5, `${id} blocks a coin or gate at ${gate}`);
+      }
+      assert.ok(reach > 0);
+    }
+  }
+});
 
 function makeRun(config, hasThrusters, world = planetTerrain(config), overrides = {}) {
   const build = { hull: 'ceramic_hull', engine: 'sealed_drive', fuel: 'nuclear', sensor: 'hardened_radar',
