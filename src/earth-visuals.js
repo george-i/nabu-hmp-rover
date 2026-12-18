@@ -152,7 +152,9 @@ export function plantForest(scene, config, terrain, track) {
   for (let i = 0; i < 980; i++) {
     const x = i < 375 ? pad.x + (random() - 0.5) * 260 : (random() - 0.5) * config.size;
     const z = i < 375 ? pad.z - 25 + random() * 1150 : (random() - 0.5) * config.size;
-    plant(x, z, random() < 0.66 ? 0 : 1, 0.75 + random() * 1.5);
+    const conifer = random() < (config.coniferShare ?? 0.66);
+    const scale = 0.75 + random() * 1.5;
+    if (random() < (config.density ?? 1)) plant(x, z, conifer ? 0 : 1, scale);
   }
   return obstacles;
 }

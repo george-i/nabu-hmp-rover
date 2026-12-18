@@ -202,6 +202,7 @@ export const romanianMessages = {
   'No fuel price is available for this build.': 'Nu există un preț al combustibilului pentru această configurație.',
   'No fuel charge: this planet already has a saved workflow.': 'Fără cost de combustibil: această planetă are deja un flux de lucru salvat.',
   'Fuel charge for a new workflow: {cost}. Budget: {budget}.': 'Costul combustibilului pentru un flux de lucru nou: {cost}. Buget: {budget}.',
+  'The budget is spent. You can only load a saved planet workflow.': 'Bugetul este epuizat. Poți încărca doar un flux de lucru salvat al unei planete.',
   'Not enough budget to start a new workflow. Select a lower-priced fuel in the Workshop or reuse a saved planet workflow.': 'Bugetul nu ajunge pentru un flux de lucru nou. Alege un combustibil mai ieftin în atelier sau refolosește un flux de lucru salvat.',
   'This range starts above the clouds. The hazardous layer begins at {altitude} m above the cloud datum.': 'Testul începe deasupra norilor. Stratul periculos începe la {altitude} m față de nivelul de referință al norilor.',
   'Drive forward / reverse': 'Deplasare înainte / înapoi',

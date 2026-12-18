@@ -123,6 +123,52 @@ button:disabled { cursor: not-allowed; }
 .part-group ul { padding-left: 1rem; margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.55; }
 
 .tabs { display: flex; flex-wrap: wrap; gap: .3rem; padding: 0 .75rem .7rem; border-bottom: 1px solid var(--line); }
+.nabu-robot { display: grid; place-items: center; }
+.nabu-robot svg { overflow: visible; height: 2.6rem; width: auto; display: block; }
+.tabs .nabu-tab { padding: .15rem .6rem; }
+.nabu-robot rect, .nabu-robot circle { fill: #2b394d; stroke: #5d7f93; stroke-width: 2; }
+.nabu-robot .nabu-torso, .nabu-robot .nabu-face { fill: #34465c; }
+.nabu-robot .nabu-chest { fill: #172230; }
+.nabu-robot .nabu-visor { fill: #0d141d; stroke: var(--accent); }
+.nabu-robot .nabu-joint, .nabu-robot .nabu-foot { fill: #3d546b; }
+.nabu-robot .nabu-eye { fill: var(--accent); }
+.nabu-robot .nabu-antenna { stroke: #5d7f93; stroke-width: 3; stroke-linecap: round; }
+.nabu-robot .nabu-bulb, .nabu-robot .nabu-light { fill: var(--accent); stroke: none; }
+.nabu-robot .nabu-shadow { fill: rgba(0, 0, 0, .35); }
+.nabu-robot g { transform-box: fill-box; }
+.nabu-body { animation: nabu-bob 3s ease-in-out infinite; transform-origin: 50% 100%; }
+.nabu-head { transform-origin: 50% 100%; animation: nabu-look 6s ease-in-out infinite; }
+.nabu-eye { transform-box: fill-box; transform-origin: center; animation: nabu-blink 4.5s infinite; }
+.nabu-bulb { animation: nabu-pulse 1.6s ease-in-out infinite; }
+.nabu-arm { transform-origin: 50% 8%; }
+.nabu-arm-right { animation: nabu-wave 5s ease-in-out infinite; }
+.nabu-arm-left { animation: nabu-sway 3s ease-in-out infinite; }
+.nabu-light { animation: nabu-pulse 1.2s ease-in-out infinite; }
+.nabu-light-b { animation-delay: .25s; }
+.nabu-light-c { animation-delay: .5s; }
+.nabu-robot.is-thinking .nabu-light { animation-duration: .35s; }
+.nabu-robot.is-thinking .nabu-head { animation: nabu-think .8s ease-in-out infinite; }
+.nabu-robot.is-thinking .nabu-arm-right { animation: nabu-sway 1s ease-in-out infinite; }
+.nabu-spark { opacity: 0; fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; }
+.nabu-robot .nabu-spark path { fill: none; }
+.nabu-robot.is-working .nabu-head { animation: nabu-look-down .9s ease-in-out infinite; }
+.nabu-robot.is-working .nabu-arm-right { animation: nabu-hammer .45s ease-in-out infinite; transform-origin: 50% 8%; }
+.nabu-robot.is-working .nabu-arm-left { animation: nabu-hammer .45s ease-in-out infinite .22s; }
+.nabu-robot.is-working .nabu-light { animation-duration: .3s; }
+.nabu-robot.is-working .nabu-spark { animation: nabu-spark .45s steps(2) infinite; }
+.preview .workshop-helper { position: absolute; inset-block-end: .4rem; inset-inline-start: .65rem; pointer-events: none; }
+.workshop-helper .nabu-robot svg { height: 7rem; }
+@keyframes nabu-hammer { 0%, 100% { transform: rotate(-70deg); } 50% { transform: rotate(-20deg); } }
+@keyframes nabu-look-down { 50% { transform: rotate(8deg) translateY(2px); } }
+@keyframes nabu-spark { 0% { opacity: 0; } 50% { opacity: 1; } }
+@keyframes nabu-bob { 50% { transform: translateY(-4px); } }
+@keyframes nabu-look { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-5deg); } 65% { transform: rotate(5deg); } }
+@keyframes nabu-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+@keyframes nabu-pulse { 50% { opacity: .3; } }
+@keyframes nabu-wave { 0%, 60%, 100% { transform: rotate(0); } 68% { transform: rotate(-150deg); } 76% { transform: rotate(-120deg); } 84% { transform: rotate(-150deg); } 92% { transform: rotate(-120deg); } }
+@keyframes nabu-sway { 50% { transform: rotate(6deg); } }
+@keyframes nabu-think { 50% { transform: translateY(-2px) rotate(4deg); } }
+@media (prefers-reduced-motion: reduce) { .nabu-robot * { animation: none !important; } }
 .tabs button { background: transparent; color: var(--muted); padding: .35rem .5rem; border: 1px solid transparent; border-radius: .4rem; font-size: .78rem; }
 .tabs button:hover { color: #fff; }
 .tabs [aria-selected="true"] { background: #233344; color: var(--accent); border-color: #435d6e; }
@@ -299,6 +345,9 @@ button:disabled { cursor: not-allowed; }
 .canvas-host canvas:active, .workshop-canvas canvas:active { cursor: grabbing; }
 .canvas-host canvas:focus-visible { outline-offset: -3px; }
 .viewport-overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 1rem; }
+.start-countdown { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; pointer-events: none; z-index: 5; font-size: clamp(6rem, 22vw, 14rem); font-weight: 800; color: #fff; text-shadow: 0 0 32px rgba(0, 0, 0, 0.8), 0 4px 0 rgba(0, 0, 0, 0.6); animation: countdown-pop 1s ease-out both; }
+@keyframes countdown-pop { from { transform: scale(1.6); opacity: 0; } 20% { opacity: 1; } to { transform: scale(0.9); opacity: 0.85; } }
+@media (prefers-reduced-motion: reduce) { .start-countdown { animation: none; } }
 .empty-state h4 { margin: 0 0 .35rem; }
 
 .section-heading > .planet-intro { margin-top: .5rem; }

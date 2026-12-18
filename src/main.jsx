@@ -3,10 +3,11 @@ import { createRoot } from 'react-dom/client';
 import Simulator from './Simulator.jsx';
 import { componentGroups, defaultBuild } from './build-compatibility.js';
 import WorkshopRover from './WorkshopRover.jsx';
+import NabuRobot from './NabuRobot.jsx';
 import { roverThemes } from './heavy-rover.js';
 import ChatMarkdown, { MarkdownPreview } from './ChatMarkdown.js';
 import { buildParts, describePlanetWorkflow, WORKFLOW_STORAGE_KEY } from './simulation-workflows.js';
-import { fuelPricesUsd, getWorkshopBudget, loadWorkshop, prepareWorkshopRun, saveWorkshop, WORKSHOP_STORAGE_KEY } from './workshop-budget.js';
+import { chargeFailedRun, collectCoin, fuelPricesUsd, loadWorkshop, ownsComponent, prepareWorkshopRun, purchaseComponent, saveWorkshop, workshopBudget, WORKSHOP_STORAGE_KEY } from './workshop-budget.js';
 import { describeSunPosition, getSunPosition } from './solar-conditions.js';
 import { getPlanetLocation } from './planet-locations.js';
 import { addRunTrace, deleteRunTrace, loadTraceHistory, saveTraceHistory, TRACE_STORAGE_KEY } from './simulation-trace.js';
@@ -44,8 +45,16 @@ function WorkshopFuelPrices() {
   );
 }
 
-function Workshop({ build, setBuild, theme, setTheme, budgetUsd, storageError, plate }) {
+function Workshop({ build, setBuild, theme, setTheme, budgetUsd, storageError, plate, workshop, onBuy }) {
   const { t, money } = useLocale();
+  const [working, setWorking] = React.useState(false);
+  const workTimer = React.useRef(0);
+  React.useEffect(() => () => clearTimeout(workTimer.current), []);
+  function startWorking() {
+    setWorking(true);
+    clearTimeout(workTimer.current);
+    workTimer.current = setTimeout(() => setWorking(false), 2800);
+  }
   return (
     <section className="workshop" aria-labelledby="workshop-title">
       <header className="section-heading workshop-heading">
@@ -59,7 +68,13 @@ function Workshop({ build, setBuild, theme, setTheme, budgetUsd, storageError, p
         </dl>
       </header>
       {storageError && <p className="workshop-storage-warning" role="status">{t(workshopStorageWarning)}</p>}
-      <WorkshopRover theme={theme} setTheme={setTheme} plate={plate} build={build} overlay={<WorkshopFuelPrices />} />
+      <WorkshopRover theme={theme} setTheme={setTheme} plate={plate} build={build} overlay={<>
+        <WorkshopFuelPrices />
+        <div className="workshop-helper" role="status">
+          <NabuRobot working={working} />
+          <span className="sr-only">{working ? t('Agent Nabu is working on the rover…') : t('Agent Nabu is ready to refit your rover.')}</span>
+        </div>
+      </>} />
       <div className="catalog">
         <h2>{t('Configure rover parts')}</h2>
         <div className="part-grid">
@@ -67,10 +82,23 @@ function Workshop({ build, setBuild, theme, setTheme, budgetUsd, storageError, p
             <label className="part-group" key={group.id}>
               <span>{t(group.name)}</span>
               <select value={build[group.id]} onChange={event => {
-                const component = event.target.value;
-                setBuild(previous => ({ ...previous, [group.id]: component }));
+                const part = group.components.find(candidate => candidate.id === event.target.value);
+                if (!ownsComponent(workshop, part.id)) {
+                  if (part.priceUsd > budgetUsd) {
+                    window.alert(t('Not enough budget to buy {part} ({price}).', { part: t(part.name), price: money(part.priceUsd) }));
+                    return;
+                  }
+                  if (!window.confirm(t('Buy and install {part} for {price}?', { part: t(part.name), price: money(part.priceUsd) }))) return;
+                  if (onBuy(part)) return;
+                }
+                setBuild(previous => ({ ...previous, [group.id]: part.id }));
+                startWorking();
               }}>
-                {group.components.map(part => <option value={part.id} key={part.id}>{t(part.name)}</option>)}
+                {group.components.map(part => (
+                  <option value={part.id} key={part.id}>
+                    {t(part.name)}{ownsComponent(workshop, part.id) ? (part.priceUsd ? ` · ${t('Owned')}` : '') : ` · ${money(part.priceUsd)}`}
+                  </option>
+                ))}
               </select>
             </label>
           ))}
@@ -329,10 +357,11 @@ function Chat({ profile, workflows, storageError, onDeleteWorkflow, traceRecords
       <div className="tabs" role="tablist" aria-label={t('Operations console')}>
         {tabs.map(([name], index) => (
           <button key={name} type="button" role="tab" ref={node => { buttons.current[index] = node; }}
-            id={`${id}-tab-${index}`} aria-controls={`${id}-panel-${index}`}
+            id={`${id}-tab-${index}`} aria-controls={`${id}-panel-${index}`} aria-label={index === 0 ? t(name) : undefined}
+            className={index === 0 ? 'nabu-tab' : undefined} title={index === 0 ? t(name) : undefined}
             aria-selected={selected === index} tabIndex={selected === index ? 0 : -1}
             onClick={() => setSelected(index)} onKeyDown={event => moveTab(event, index)}>
-            {t(name)}{name === 'Workflows' && <> <span className="workflow-count">{workflows.length}</span></>}
+            {index === 0 ? <NabuRobot thinking={!!pending} /> : t(name)}{name === 'Workflows' && <> <span className="workflow-count">{workflows.length}</span></>}
             {name === 'Investigations' && <> <span className="workflow-count">{taskRecords.filter(record => record.intent === 'investigation').length}</span></>}
             {name === 'Research' && <> <span className="workflow-count">{taskRecords.filter(record => record.intent === 'research').length}</span></>}
             {name === 'Trace' && <> <span className="trace-count">{traceRecords.length}</span></>}
@@ -431,7 +460,7 @@ function RoverWorkspace({ profile }) {
   };
   const [workshop, setWorkshop] = useState(() => loadWorkshop());
   const { workflows } = workshop;
-  const budgetUsd = getWorkshopBudget(workflows);
+  const budgetUsd = workshopBudget(workshop);
   const [storageError, setStorageError] = useState(false);
   const [traceHistory, setTraceHistory] = useState(() => loadTraceHistory());
   const [traceStorageError, setTraceStorageError] = useState(false);
@@ -449,7 +478,12 @@ function RoverWorkspace({ profile }) {
     }
     setTraceHistory(history);
   }, []);
-  const recordRunEnd = useCallback(entry => updateTraceHistory(history => addRunTrace(history, entry)), [updateTraceHistory]);
+  const chargeFailure = useRef(null);
+  const collectCoinRef = useRef(null);
+  const recordRunEnd = useCallback(entry => {
+    updateTraceHistory(history => addRunTrace(history, entry));
+    if (entry.phase === 'failed') chargeFailure.current?.(entry);
+  }, [updateTraceHistory]);
 
   function deleteTrace(id) {
     if (!window.confirm(t('Delete trace {id}?', { id: `TRACE-${id}` }))) return false;
@@ -486,6 +520,17 @@ function RoverWorkspace({ profile }) {
   function currentWorkshop() {
     return storageError ? workshop : loadWorkshop();
   }
+
+  chargeFailure.current = entry => {
+    const current = currentWorkshop();
+    const next = chargeFailedRun(current, entry);
+    if (next !== current) persistWorkshop(next);
+  };
+  collectCoinRef.current = coin => {
+    const current = currentWorkshop();
+    const next = collectCoin(current, coin);
+    if (next !== current) persistWorkshop(next);
+  };
 
   useEffect(() => {
     function syncTaskRecords(event) {
@@ -549,8 +594,8 @@ function RoverWorkspace({ profile }) {
     const next = applyWorkflowTask(current.workflows, result);
     if (next === current.workflows) return 'The workflow changed or could not be edited. Request a new edit.';
     try {
-      saveWorkshop(window.localStorage, { workflows: next });
-      setWorkshop({ workflows: next });
+      saveWorkshop(window.localStorage, { ...current, workflows: next });
+      setWorkshop({ ...current, workflows: next });
       setStorageError(false);
       return loadTaskRecords().some(record => record.status === 'open' && record.affected_workflows?.includes(result.action.workflowId))
         ? 'Workflow updated. Rerun the corrected build in the original conditions to verify the fix.' : 'Workflow updated.';
@@ -573,7 +618,17 @@ function RoverWorkspace({ profile }) {
     const { title } = describePlanetWorkflow(workflow, t);
     if (!window.confirm(t('Delete the {title} workflow?', { title }))) return;
     const current = currentWorkshop();
-    persistWorkshop({ workflows: current.workflows.filter(entry => entry.id !== workflow.id) });
+    persistWorkshop({ ...current, workflows: current.workflows.filter(entry => entry.id !== workflow.id) });
+  }
+
+  // Returns an error message, or null once the part is owned (bought now or earlier).
+  function buyComponent(part) {
+    const current = currentWorkshop();
+    if (ownsComponent(current, part.id)) return null;
+    const next = purchaseComponent(current, part.id);
+    if (!next) return 'Insufficient budget';
+    persistWorkshop(next);
+    return null;
   }
   return (
     <>
@@ -587,7 +642,8 @@ function RoverWorkspace({ profile }) {
             }}>{t('Simulator')}</button>
         </aside>
         <main className="workspace">
-          <Workshop build={build} setBuild={setBuild} theme={theme} setTheme={setTheme} budgetUsd={budgetUsd} storageError={storageError} plate={profile.name} />
+          <Workshop build={build} setBuild={setBuild} theme={theme} setTheme={setTheme} budgetUsd={budgetUsd} storageError={storageError} plate={profile.name}
+            workshop={workshop} onBuy={buyComponent} />
           <Chat profile={profile} workflows={workflows} storageError={storageError} onDeleteWorkflow={deleteWorkflow}
             traceRecords={traceHistory.records} onDeleteTrace={deleteTrace} traceStorageError={traceStorageError} taskRecords={taskRecords}
             getTaskSnapshot={getTaskSnapshot} onTaskRecord={saveTaskResult} onApplyWorkflow={applyWorkflow} onDeleteTaskRecord={deleteTaskRecord} />
@@ -601,7 +657,7 @@ function RoverWorkspace({ profile }) {
             <form method="dialog"><button type="submit" autoFocus>{t('Close')}</button></form>
           </header>
           {simulatorVisited && <Simulator build={build} visible={simulatorOpen} theme={theme} setTheme={setTheme} plate={profile.name}
-            workflows={workflows} budgetUsd={budgetUsd} onStartRun={startWorkshopRun} onRunEnded={recordRunEnd} />}
+            workflows={workflows} budgetUsd={budgetUsd} onStartRun={startWorkshopRun} onRunEnded={recordRunEnd} onCoin={(planetName, distance) => collectCoinRef.current?.({ planetName, distance })} />}
         </div>
       </dialog>
     </>

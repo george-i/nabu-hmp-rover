@@ -21,7 +21,7 @@ export function describePlanetWorkflow(workflow, t = (source, values) => source.
   };
 }
 
-function planetWorkflow({ planetId, planetName, rangeName, sunPosition, locationId, build = null, fuelCostUsd }) {
+function planetWorkflow({ planetId, planetName, rangeName, sunPosition, locationId, build = null, fuelCostUsd, failureCostUsd, coinsCollected }) {
   const id = `${planetId}_rover_test`;
   const { title, trigger, stopConditions, expectedOutcome } = describePlanetWorkflow({ planetName });
   return {
@@ -35,6 +35,8 @@ function planetWorkflow({ planetId, planetName, rangeName, sunPosition, location
     sunPosition: getSunPosition(sunPosition)?.id ?? null,
     build,
     fuelCostUsd: Number.isSafeInteger(fuelCostUsd) && fuelCostUsd >= 0 ? fuelCostUsd : null,
+    ...(Number.isSafeInteger(failureCostUsd) && failureCostUsd > 0 ? { failureCostUsd } : {}),
+    ...(Number.isSafeInteger(coinsCollected) && coinsCollected > 0 ? { coinsCollected } : {}),
     trigger,
     inputs: ['Planet location', 'Sun position relative to the local horizon', 'Rover component selection'],
     steps: [
@@ -56,7 +58,7 @@ export function recordPlanetWorkflow(workflows, planet, sunPosition, build, loca
   // Ordinary runs may fill a missing legacy snapshot, but must not overwrite saved components.
   const selection = existing?.build ?? (build ? captureBuild(build) : null);
   const next = planetWorkflow({ planetId: planet.id, planetName: planet.name, rangeName: planet.environment.name,
-    sunPosition, locationId: locationId ?? existing?.locationId, build: selection, fuelCostUsd: existing ? existing.fuelCostUsd : fuelCostUsd });
+    sunPosition, locationId: locationId ?? existing?.locationId, build: selection, fuelCostUsd: existing ? existing.fuelCostUsd : fuelCostUsd, failureCostUsd: existing?.failureCostUsd, coinsCollected: existing?.coinsCollected });
   if (existing && existing.sunPosition === next.sunPosition && existing.locationId === next.locationId && existing.build === selection) return workflows;
   return existing ? workflows.map(workflow => workflow === existing ? next : workflow) : [next, ...workflows];
 }
